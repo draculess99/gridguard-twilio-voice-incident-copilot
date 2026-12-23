@@ -1,35 +1,112 @@
-# Validation Report — GridGuard AI 0.3.0
+# Validation report — GridGuard Twilio Voice Incident Copilot 0.4.0 (prototype)
+
+**Report date: 2026-12-22.** This report covers this repository's Twilio fork. The earlier report for the
+original project (release 0.3.0) is kept at the end as history.
+
+## Summary
+
+| | |
+|---|---|
+| Automated tests | **336 passed, 0 failed** (38 s) on 2026-12-22 |
+| Environment | Windows 11 Pro, Python 3.12.10, fully offline (see below) |
+| Live Twilio call verified | **No. No real Twilio call has ever been made.** |
+| Live Groq call verified | **No.** Groq is tested only against mocked HTTP. |
+| Live AssemblyAI call verified in this fork | **No.** |
+| Deployed to a host | **No.** |
+
+"Passed" means the automated tests passed against this repository's own code, test doubles and mocked
+services. It does **not** mean the system works with real Twilio traffic. See
+[What has not been verified](#what-has-not-been-verified).
+
+## How the tests were run
+
+```powershell
+# API keys removed from the environment; outbound HTTP(S) pointed at a dead local port (loopback exempt)
+Remove-Item Env:GROQ_API_KEY, Env:GEMINI_API_KEY, Env:OPENAI_API_KEY, Env:TWILIO_AUTH_TOKEN, Env:TWILIO_PUBLIC_BASE_URL -ErrorAction SilentlyContinue
+$env:HTTP_PROXY = 'http://127.0.0.1:9'; $env:HTTPS_PROXY = 'http://127.0.0.1:9'; $env:NO_PROXY = 'localhost,127.0.0.1'
+python -m pytest
+```
+
+Key package versions: pytest 8.4.2, streamlit 1.68.0, starlette 1.10.0, uvicorn 0.55.0, websockets 17.4,
+twilio 9.14.0, requests 2.34.2, xgboost 3.4.1, pandas 2.3.3. Python 3.12.10 is the only interpreter tested.
+
+Additional results on the same date:
+
+- All 70 committed Python files parse (syntax check): 0 errors.
+- The timing-sensitive files (relay, hosting, retrieval, simulator, dashboard tab) passed **5 of 5** repeated runs.
+- The suite creates no files under `data/runtime/`.
+- A headless Streamlit `AppTest` loaded the real `streamlit_app.py`: 10 tabs, no exception.
+- Before each of the first two commits (both 2026-12-22) the suite also passed on an export containing only the
+  files to be committed (no `.venv`, no runtime data, none of the excluded files), so the commits do not depend on them.
+
+## What the 336 tests cover
+
+| Area | Tests | Covers |
+|---|---:|---|
+| Reply classification | 47 | Negated replies are never confirmation; authority, approval and action claims; "not sure" answers |
+| Session state machine | 27 | Slot filling, readback, corrections, interrupted readbacks, credential redaction, session isolation |
+| Records and review rules | 15 | Versioned records, origin isolation, masked caller numbers, version-bound decisions, stale review refused |
+| Wording providers | 28 | Offline mock, output guard, Groq via mocked HTTP, model options, fallbacks recorded with reasons |
+| Relay server | 25 | Signature validation (HTTP and WebSocket handshake), interruption and cancellation, malformed input, concurrency |
+| Hosted configuration | 60 | Strict flag parsing, `PORT`, public mode, simulator route absent, export authentication, size caps, log redaction, startup |
+| Record retrieval | 36 | Verified pull into the private dashboard, hash-chain checks, rollback and tampering rejected, token handling |
+| Simulator | 5 | Scripted scenarios against a real local server and WebSocket |
+| Dashboard Twilio Voice tab | 14 | Review gate, invalidation on correction, origin separation, retrieval panel, fallback warnings |
+| Documentation | 13 | Relative links resolve and no references to unpublished media in the README, relay guide, changelog and this report; license and README labels; `manifest.json` lists only existing files; counts and dates agree across documents |
+| Inherited tabs and logic | 66 | Forecasting, risk, RAG, memory and tokens, Kaggle and EIA adapters, benchmarks, persistence, Flask API, Assembly Voice (Mock Mode), dry-run escalation (rewritten for this fork: live CALL-E is disabled) |
+
+The inherited-area count includes two tests added for the Groq reasoning options and 11 escalation tests rewritten
+for this fork. The suite started this work at 73 tests (measured in the initial audit, before any Twilio work). The 13 tests that mocked live CALL-E
+calls were replaced by dry-run and "live is disabled" tests.
+
+## Other checks (not repeatable from this repository)
+
+- **Offline simulator, full scenario:** run against a real local relay; the stored record kept caller identity,
+  authorization and approval authority as "Unconfirmed" and logged the caller's authority claim without trusting it.
+- **Local hosted-configuration rehearsal, 2026-12-20:** a one-off script started the relay as a real process with fake
+  credentials, then exercised signed and unsigned requests, a signed WebSocket call, the export routes and the
+  dashboard pull over loopback HTTP. It found one real defect (the export token appeared in the access log when a
+  client put it in a URL), which was fixed and covered by tests. The script is not part of the repository.
+- **Pattern scans for secrets and personal data** were run on the files before each commit. They are a safeguard,
+  not a guarantee, and this project has not had a security audit.
+
+## What has not been verified
+
+None of the following has been run against the real service. The code for each is implemented from documentation.
+
+- **A real phone call through Twilio, end to end.**
+- Which exact URL Twilio signs for the ConversationRelay WebSocket handshake (the relay validates against the
+  `wss://` URL it advertises).
+- What Twilio does with already-queued text tokens after an `interrupt`.
+- The exact fields of the `<Connect action>` callback (the relay only logs `SessionStatus`).
+- Real speech-recognition behavior: punctuation, partial prompts, spoken numbers.
+- ConversationRelay account requirements, trial limits and current pricing.
+- Groq: that `openai/gpt-oss-20b` is available, accepts `reasoning_effort` with `max_completion_tokens`, and
+  responds within the 4-second timeout.
+- A hosted deployment: WebSocket idle limits, forwarding of the `X-Twilio-Signature` header, persistence of the volume.
+- Live AssemblyAI transcription, live EIA data, live Grok/xAI and Gemini calls, and PostgreSQL persistence.
+- Visual review of the dashboard in a browser, and behavior under load or real-call latency.
+
+---
+
+# Historical: validation report for the original project, release 0.3.0
+
+*This is the report that shipped with the original GridGuard AssemblyAI project. It is kept for history. Its
+date was not recorded, it was not re-run as written, and it does not describe the Twilio fork. Its counts are
+superseded by the results above; the inherited tests it refers to are part of today's 336.*
 
 Validated for the three-source/X-Decision/RAG release:
 
 - **24 automated tests passed.**
-- Synthetic demand generation passed.
-- Canonical hourly schema passed.
-- PJM-style Kaggle column detection passed.
-- Kaggle CSV normalization passed.
-- Kaggle ZIP table selection passed.
-- Kaggle missing-hour interpolation passed.
-- Kaggle strict error policy passed.
-- Full Kaggle-to-XGBoost training path passed.
-- Mocked EIA live-data normalization passed.
-- Three-source catalog and Flask endpoint passed.
-- Feature engineering passed.
-- Chronological XGBoost training passed.
-- Recursive forecast paths passed.
-- Seasonal-naive comparison metrics passed.
-- Risk escalation passed.
-- JSON and PostgreSQL URL behavior passed.
-- Internal expert-system rule trace passed.
-- Local TF-IDF RAG retrieval passed.
-- JSON-backed bounded memory passed.
-- Grok/xAI response parsing and token accounting passed with mocked provider responses.
-- Groq response parsing and token accounting passed with mocked provider responses.
-- Gemini response parsing and token accounting passed with mocked provider responses.
-- Token reset behavior passed.
-- Flask intelligence, memory, token, and data-source endpoints passed.
-- Python source compilation passed.
-- Streamlit AppTest rendered all six tabs, including Data Sources, without an exception.
-- ZIP integrity and secret scans passed.
-- No real `.env`, Kaggle dataset, API key, or runtime JSON record is included.
+- Synthetic demand generation, the canonical hourly schema, PJM-style Kaggle column detection, CSV and ZIP
+  normalization, missing-hour policies and the full Kaggle-to-XGBoost path passed.
+- Mocked EIA live-data normalization, the three-source catalog and its Flask endpoint passed.
+- Feature engineering, chronological XGBoost training, recursive forecasts and seasonal-naive comparison passed.
+- Risk escalation, JSON and PostgreSQL URL behavior, the internal expert-system rule trace, local TF-IDF RAG
+  retrieval and bounded memory passed.
+- Grok/xAI, Groq and Gemini response parsing and token accounting passed with mocked provider responses.
+- Flask intelligence, memory, token and data-source endpoints passed.
+- A Streamlit `AppTest` rendered all six tabs of that release without an exception.
 
-Live EIA, xAI, Groq, Gemini, and Railway PostgreSQL calls require user-supplied credentials and were not made during offline validation. The EIA and provider unit tests use representative mocked response payloads without consuming tokens.
+Live EIA, xAI, Groq, Gemini and PostgreSQL calls required user-supplied credentials and were not made during that
+offline validation.

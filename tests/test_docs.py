@@ -1,11 +1,12 @@
 """Documentation hygiene: no broken relative links, and nothing pointing at media that is not published."""
+import json
 import re
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = ["README.md", "docs/TWILIO_RELAY.md"]
+DOCS = ["README.md", "docs/TWILIO_RELAY.md", "CHANGELOG.md", "VALIDATION.md"]
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 # Recordings and screenshots inherited from the original project are not cleared for publication.
 UNPUBLISHED = re.compile(r"docs/images/|docs/demo-assets/|\.(png|jpe?g|gif|m4a|mp3|wav)\b", re.IGNORECASE)
@@ -46,3 +47,42 @@ def test_readme_describes_the_twilio_project_and_labels_unverified_work():
 def test_license_is_present_and_unchanged_mit():
     text = (ROOT / "LICENSE").read_text(encoding="utf-8")
     assert text.startswith("MIT License") and "Copyright (c) 2026 draculess99" in text
+
+
+# ---------------------------------------------------------------- manifest and cross-document consistency
+
+def _manifest():
+    return json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
+
+
+def test_manifest_is_valid_json_and_lists_only_existing_files():
+    manifest = _manifest()
+    missing = [f for f in manifest["files"] if not (ROOT / f).is_file()]
+    assert not missing, f"manifest.json lists files that do not exist: {missing}"
+    assert len(manifest["files"]) == len(set(manifest["files"])), "duplicate entries in manifest.json"
+    assert not [f for f in manifest["files"] if UNPUBLISHED.search(f)], "manifest lists unpublished media"
+    for essential in ("README.md", "LICENSE", "CHANGELOG.md", "VALIDATION.md", "manifest.json", "requirements-relay.txt",
+                      "backend/voice/relay_server.py", "backend/voice/sync.py", "tests/test_docs.py"):
+        assert essential in manifest["files"], f"{essential} is missing from manifest.json"
+
+
+def test_manifest_keeps_the_compatible_name_and_never_claims_live_verification():
+    manifest = _manifest()
+    assert manifest["name"] == "GridGuard AI"  # kept for the dashboard title and the /api/status payload
+    assert "Twilio Voice Incident Copilot" in manifest["title"]
+    validation = manifest["validation"]
+    for key in ("live_twilio_call_verified", "live_groq_call_verified", "live_assemblyai_verified_in_this_fork", "deployed"):
+        assert validation[key] is False, f"{key} must stay false until it has actually been verified"
+    assert validation["automated_tests_failed"] == 0 and manifest["voice_line"]["outbound_calling"] is False
+
+
+def test_test_counts_and_dates_agree_across_documents():
+    validation = _manifest()["validation"]
+    count, date = validation["automated_tests_passed"], validation["date"]
+    texts = {name: (ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "CHANGELOG.md", "VALIDATION.md")}
+    assert f"**{count} tests pass" in texts["README.md"]
+    assert f"{count} tests passing on {date}" in texts["CHANGELOG.md"]
+    assert f"**{count} passed, 0 failed**" in texts["VALIDATION.md"] and f"on {date}" in texts["VALIDATION.md"]
+    assert f"What the {count} tests cover" in texts["VALIDATION.md"]
+    assert "No real Twilio call has been made" in texts["CHANGELOG.md"]
+    assert "No. No real Twilio call has ever been made" in texts["VALIDATION.md"]

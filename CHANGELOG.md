@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.4.0 — Twilio Voice Incident Copilot (prototype, unreleased)
+
+This fork adds an inbound Twilio ConversationRelay incident line to GridGuard. Work began on 2026-12-04, when the
+project was copied from the original, and finished in two milestones (2026-12-09 and 2026-12-20); it was documented on 2026-12-22. **No real Twilio call has been made.** Everything below is
+tested offline (336 tests passing on 2026-12-22, see [VALIDATION.md](VALIDATION.md)) unless it is listed under
+"Not verified". The project name "GridGuard AI" is kept in the dashboard, the API and `manifest.json` for compatibility.
+
+### Added
+
+- **Voice line** (`backend/voice/`): a ConversationRelay relay server (Starlette/uvicorn) with a deterministic,
+  per-call session state machine for inbound incident reporting: slot filling for location, severity and equipment,
+  readback, corrections, "not sure" answers, caller questions, and interruption handling.
+- **Human-review safeguards:** caller confirmation confirms details only; identity, authorization and approval
+  authority are always stored as "Unconfirmed"; role, authority and approval claims are logged, never trusted;
+  badge/PIN-style digits are redacted; negated replies ("No, I do not approve") never count as confirmation.
+- **Twilio Voice dashboard tab** (now the first tab): the only place a decision is made. A decision binds to one
+  exact incident version and content hash, requires a reviewer name, is a dry-run record that executes nothing, and
+  is superseded by any later correction. Approve is offered only for a complete, caller-confirmed version.
+- **Offline simulator** with four scripted scenarios (`full`, `negated`, `interruption`, `missing_info`) and an
+  interactive mode, run against the real relay code over a real local WebSocket. Needs no Twilio account.
+- **Versioned incident records** with UUID file names, separate `simulator` and `live` folders, and caller numbers
+  masked to the last four digits.
+- **Twilio request authentication:** `X-Twilio-Signature` validation (via the official `twilio` SDK) on the voice
+  webhook, the `<Connect action>` callback and the WebSocket handshake. Live routes fail closed without a token and
+  an https public URL.
+- **Wording providers:** an offline mock (default) and an opt-in Groq provider, behind an output guard that discards
+  approval, authority, dispatch and verification language and unsupported numbers or units. Every replacement of
+  model text by fixed text is recorded with a reason code and shown in the dashboard.
+- **Hosted-relay preparation:** `PORT` support, a "public mode" in which the simulator route is not registered and
+  enabling it stops startup, `requirements-relay.txt`, request-size and WebSocket-frame caps, and access-log query
+  redaction.
+- **Record export and retrieval:** token-gated read-only `/admin/status`, `/admin/incidents` and
+  `/admin/incidents/<id>` routes (absent unless `GRIDGUARD_EXPORT_TOKEN` is set), and a dashboard panel that pulls
+  live records, verifies them (recomputed content hashes, live origin, masked caller, no history rewrite) and keeps
+  reviewer decisions on the local machine.
+- **Documentation:** a rewritten README, `docs/TWILIO_RELAY.md` (configuration, hosting, retrieval, Groq settings,
+  first-call checklist), and tests that keep documentation links valid.
+- **Tests:** the suite grew from 73 tests (measured in the initial audit, before any Twilio work) to 336.
+
+### Changed
+
+- **Live CALL-E is disabled.** `backend/call_e_integration.py` is dry-run only and raises `LiveCallDisabledError`
+  for any live call. The live client, its polling, and the reply parser (which could read "I do not approve" as
+  approval) were removed, and the `calle-ai` dependency was dropped. The dashboard's live toggle was replaced by a notice.
+- `run.py` and `app.py` bind to loopback by default (`GRIDGUARD_BIND_HOST` overrides it).
+- Dependencies: added `twilio`, `starlette`, `uvicorn`, `websockets`, `python-multipart` and `httpx` as direct
+  requirements; removed `calle-ai`.
+- Groq: the default voice model is now `openai/gpt-oss-20b` (with `reasoning_effort` and a reasoning-sized token
+  budget). The shared `llm_providers` module accepts extra request options, treats a null reply as empty, and no
+  longer offers `llama-3.1-8b-instant` or `llama-3.3-70b-versatile`, which Groq announced for shutdown.
+- `.gitignore` now also excludes `.env.*` (except `.env.example`), key files, Twilio runtime records and the archive.
+- Runtime records from the original project were moved to `data/archive/` (not committed) so that `data/runtime/`
+  holds only Twilio-era records.
+
+### Fixed during development
+
+- A call whose connection handler was cancelled could be left "in progress"; finalization now runs independently.
+- On Windows, saving a record while the dashboard had it open could fail with "Access denied"; saves and reads retry,
+  and a failed save no longer drops a live call.
+- Action requests such as "approve sending crews" and claims such as "it's already been approved" were not detected.
+- A reasoning model returning a null reply was spoken as the word "None".
+- An export token placed in a URL by a client was written to the access log; query strings are now redacted.
+
+### Not verified
+
+No real Twilio call; the exact URL Twilio signs for the WebSocket handshake; behavior of queued tokens after an
+interrupt; the `<Connect action>` callback fields; real speech recognition; the live Groq model and request options;
+any hosted deployment. See [VALIDATION.md](VALIDATION.md) and [docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md).
+
+### Not included in this repository
+
+The original project's demo recording and screenshots are not included, because they have not been cleared for
+publication. Earlier entries below still mention them as part of the original release.
+
 ## 0.3.0 — Three-source data ingestion
 
 - Added a three-way Streamlit data switch: Synthetic Demo, Kaggle Historical, and EIA Live.

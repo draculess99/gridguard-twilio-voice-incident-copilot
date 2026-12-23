@@ -153,7 +153,7 @@ Remove-Item Env:GROQ_API_KEY, Env:GEMINI_API_KEY, Env:OPENAI_API_KEY -ErrorActio
 python -m pytest
 ```
 
-At the time of writing: **329 tests pass in about 35 seconds, fully offline.** Clearing API keys is a
+At the time of writing: **336 tests pass in about 35 seconds, fully offline.** Clearing API keys is a
 precaution; the tests mock all external services and write nothing to `data/runtime`. They also pass on a
 clean export of exactly the committed files.
 
@@ -233,7 +233,7 @@ backend/voice/        the Twilio voice line: settings, replies, incident_draft, 
 twilio_voice_tab.py   dashboard tab: review gate and live-record retrieval
 streamlit_app.py      the dashboard (Twilio Voice is the first tab)
 backend/              inherited forecasting, RAG, escalation dry-run and Assembly Voice code
-tests/                329 offline tests
+tests/                336 offline tests
 docs/TWILIO_RELAY.md  relay configuration, hosting, retrieval, Groq settings, first-call checklist
 .env.example          every setting, with secrets blank
 requirements.txt      full project            requirements-relay.txt   hosted relay only
@@ -256,5 +256,6 @@ requirements.txt      full project            requirements-relay.txt   hosted re
   access needs your own key. The default data is synthetic.
 - **Trademarks:** Twilio, ConversationRelay, Groq, AssemblyAI, Google Gemini, xAI and CALL-E are names of their
   respective owners. This project is not affiliated with or endorsed by them.
-- **Historical files:** [CHANGELOG.md](CHANGELOG.md), [VALIDATION.md](VALIDATION.md) and
-  [manifest.json](manifest.json) describe the pre-Twilio 0.3.0 release and have not been updated.
+- **Project documents:** [CHANGELOG.md](CHANGELOG.md), [VALIDATION.md](VALIDATION.md) and
+  [manifest.json](manifest.json) were brought up to date for the Twilio fork on 2026-12-22. Entries for
+  releases 0.1.0 to 0.3.0 (and the 0.3.0 validation report) describe the original project and are kept as history.
