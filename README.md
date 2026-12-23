@@ -1,307 +1,260 @@
-# GridGuard AssemblyAI Voice Agent Integrated
+# GridGuard — Twilio Voice Incident Copilot
 
-Approval-gated, inbound AssemblyAI voice transcription with local dry-run supervisor escalation simulation.
+A phone line for reporting grid incidents. A caller talks to an AI voice assistant that collects
+**caller-reported details** (location, severity, affected equipment), reads them back, handles
+corrections, and hands the result to a **human reviewer**. Only the reviewer can approve, hold or
+reject, in a private dashboard, for one exact version of the report. The phone agent cannot approve
+anything, verify who is calling, or trigger any action.
 
-In the Assembly Voice workflow, Call-E supervisor escalation is a local dry-run simulation. Optional Live Mode sends audio to AssemblyAI only for transcription; the Assembly Voice workflow does not invoke a real Call-E request, place a telephone call, or execute a grid action.
+It is built for [Twilio ConversationRelay](https://www.twilio.com/docs/voice/twiml/connect/conversationrelay).
 
-## Integrated Application
+> **Status in one sentence:** the voice line, offline simulator, review dashboard and hosting
+> preparation all run and are tested offline, but **no real Twilio call has been made, nothing is
+> deployed, and the Twilio- and Groq-facing behavior has never been exercised against the real services.**
 
-This repository is the **GridGuard integrated dashboard**. Launch it with `streamlit run streamlit_app.py`.
+This is a hackathon prototype and decision-support demo. It is not for real emergencies or for
+operating real grid infrastructure. Nothing in it dispatches crews, places calls, or controls equipment.
 
-- **Assembly Voice** is the second tab, immediately after **Voice Escalation**.
-- The existing **GridGuard Controls** sidebar and all other GridGuard tabs remain available and unchanged.
-- Assembly Voice is an approval-gated voice-intake workflow inside the dashboard; it does not replace **Voice Escalation**.
+## How to read the status labels
 
-## Features
-- **Upload Incident Audio**: Accepts `.wav`, `.mp3`, and `.m4a` files.
-- **AssemblyAI Transcription**: Uses the official AssemblyAI Python SDK to transcribe audio incidents.
-- **Mock Mode**: Fully functional offline mock mode when `ASSEMBLYAI_API_KEY` is not provided. The microphone recorder is disabled in Mock Mode; audio upload and **Run Sample Incident** remain available, and no audio is sent to AssemblyAI or any other external service.
-- **Entity Extraction**: Extracts incident location, severity, affected asset, and requested action.
-- **Voice Conversation Workflow**: Demonstrates a credible operational timeline where AssemblyAI provides the initial transcription, a deterministic demo authorization service verifies the caller's role (note: this is a mock directory lookup, not biometric or voice authentication), and an explicit on-screen human approval gate must be cleared before any action is recorded.
-- **Human-in-the-loop Governance**: Strict approval gate requiring human consent before decisions are executed.
-- **Audit Logging**: JSON-based audit packet logging.
+| Label | Meaning |
+|---|---|
+| **Tested** | Covered by automated tests in this repository that pass offline. |
+| **Mock-tested** | Tested only against mocked HTTP or test doubles (for example a test Twilio auth token), never the real service. |
+| **Unverified** | Implemented from documentation but never run against the real service. |
+| **Planned** | Not built yet. |
 
-## Windows Setup Instructions
+## Status at a glance
 
-### 1. Requirements
-Ensure you have Python 3.8+ installed.
-
-### 2. Virtual Environment Setup
-It is recommended to use a virtual environment.
-```powershell
-# Create virtual environment
-python -m venv venv
-
-# Activate virtual environment
-.\venv\Scripts\activate
-```
-
-### 3. Install Dependencies
-```powershell
-pip install -r requirements.txt
-```
-
-### 4. Configuration
-Create a `.env` file based on `.env.example`:
-```powershell
-copy .env.example .env
-```
-If you want to test live transcription, add your AssemblyAI API key to `.env`:
-```
-ASSEMBLYAI_API_KEY=your_actual_key_here
-```
-If you leave it blank, the app runs in **Mock Mode**, allowing you to test the workflow safely.
-
-### 5. Running Tests
-To verify the extraction logic and audit gates:
-```powershell
-pytest tests/
-```
-
-### 6. Run the Application
-Launch the Streamlit interface:
-```powershell
-streamlit run streamlit_app.py
-```
-The application will open in your default browser at `http://localhost:8501`.
-
-## Demo Walkthrough
-
-GridGuard supports both:
-* **Live Mode**: AssemblyAI transcribes uploaded or recorded audio (optional; requires `ASSEMBLYAI_API_KEY`). The recorder is enabled, and audio is sent to AssemblyAI only after the user explicitly chooses to transcribe it.
-* **Mock Mode**: deterministic offline fallback for safe testing when the API key is not provided. The microphone recorder is disabled; audio upload and **Run Sample Incident** remain available, and no audio is sent to AssemblyAI or any other external service.
-* **Dry-run by default**: all proposed actions require explicit human approval and are audit logged; no real grid action, telephone call, or external escalation occurs.
-
-1. **Assembly Voice tab in the integrated dashboard:** The **Assembly Voice** tab sits second in the tab bar, right after **Voice Escalation**, and leaves the GridGuard Controls sidebar unchanged. The screenshot shows the tab in Live Mode (`ASSEMBLYAI_API_KEY` configured), with the AssemblyAI Configuration status panel, the Operational Status metrics, and the start of the Audio Ingestion section.
-![Assembly Voice tab in Live Mode](docs/images/14_assembly_voice_Integration.png)
-
-2. **Live Mode microphone recording:** Audio is sent to AssemblyAI for transcription only after the user selects **Transcribe Recording**. The resulting incident record identifies the source as `assemblyai_live` and the input channel as `microphone`, shows the exact raw transcript, and lists the extracted grid parameters (location, severity, affected asset, requested action).
-![Live Mode microphone recording](docs/images/15_live-microphone-transcription.png)
-
-3. **Mock Mode local transcript:** With no `ASSEMBLYAI_API_KEY` configured, the tab shows **Mock Mode Active**. The notice in the screenshot states that a microphone recording is not transcribed and is not sent to AssemblyAI or any external service, and that the deterministic sample transcript is used instead. In the current version of the tab the microphone recorder is disabled in Mock Mode (upload and **Run Sample Incident** remain available); this screenshot predates that change.
-![Mock Mode local transcript](docs/images/16_mock-mode-local-transcript.png)
-
-4. **Operator selects Escalate:** The operator confirms **I have reviewed the transcription and extraction**, selects **Escalate**, and selects **Execute Decision**. The Approval State lists the decision outcome as Escalate with execution mode "Dry-run recorded — no grid action executed", and the local audit file path is shown. The note reads that GridGuard never executes grid actions or contacts anyone automatically.
-![Operator selects Escalate](docs/images/17_operator-escalate-recorded.png)
-
-5. **Call-E dry-run confirmation:** After an Escalate decision, the tab shows a simulated Call-E supervisor escalation with a disclosure that it is a dry-run, that no real call will be placed, and that Call-E is an AI voice agent. The operator picks a simulated supervisor scenario (here "Authorized, reviewed, approve") and ticks a separate final confirmation before **Run Simulated Supervisor Escalation** is used.
-![Call-E dry-run confirmation](docs/images/18_call-e-dry-run-confirmation.png)
-
-6. **Approved supervisor outcome:** The simulated result shows **APPROVED** with Auth Confirmed Yes, Review Confirmed Yes, Supervisor Outcome Approved, and Mode Dry-run, followed by the simulated call transcript. After **Save escalation result to audit packet**, the tab confirms the audit packet includes both the operator decision and the simulated supervisor response.
-![Approved supervisor outcome](docs/images/19_supervisor-approved-audit-saved.png)
-
-7. **Denied supervisor outcome:** For the scenario "Authorized, reviewed, reject", the simulated result shows **DENIED** with Auth Confirmed Yes, Review Confirmed Yes, Supervisor Outcome Denied, and Mode Dry-run; the workflow result reads "Escalation blocked". The result is saved to the audit packet the same way.
-![Denied supervisor outcome](docs/images/20_supervisor-denied-audit-saved.png)
-
-
-### Optional read-aloud demo script
-
-For a repeatable microphone demonstration, open the included script at:
-
-[`demo-scripts/audio_ingestion_script.txt`](demo-scripts/audio_ingestion_script.txt)
-
-Read the incident aloud into the **Assembly Voice** tab and select **Transcribe Recording**.
-
-- **Live Mode:** the recording is sent to AssemblyAI for transcription.
-- **Mock Mode:** the microphone recorder is disabled and the app uses the deterministic sample incident instead.
-- **Run Sample Incident:** provides a no-audio, no-API demonstration.
-
-This workflow is approval-gated and dry-run only. It performs no real grid action, telephone call, or external escalation.
-
-### Browser-local spoken controls in Assembly Voice
-
-The Assembly Voice tab includes four optional browser-local text-to-speech controls. Each uses the browser's native **Web Speech API** and is triggered only by explicit user click—no autoplay, no AssemblyAI text-to-speech service, no external API, no paid service.
-
-1. **Speak operator briefing** — After incident transcript extraction (Section 2)
-   - Reads extracted location, severity, affected asset, and requested action
-   - Ends with: "Please review the extracted details before selecting a decision."
-   - Informs operator; does not change state
-
-2. **Speak decision confirmation** — After Gate 5 decision is recorded (Section 5)
-   - Reads the recorded decision (Approve, Hold, Reject, or Escalate)
-   - Confirms: "This workflow remains a simulated dry run. No real grid action, telephone call, or external escalation has occurred."
-   - Informs operator; does not trigger escalation
-
-3. **Preview selected scenario** — After selecting simulated supervisor outcome, before final confirmation (Section 6)
-   - Reads the chosen scenario (e.g., "Authorized, reviewed, and approving escalation")
-   - Ends with: "This is a dry-run preview only. No real call, grid action, or escalation has occurred."
-   - Previews; does not execute simulation
-
-4. **Speak audited outcome** — Only after simulated escalation result is saved to audit packet (Section 7)
-   - Reads the recorded decision, supervisor outcome, and confirmation that audit was saved
-   - Confirms: "This remains a dry-run. No real call, grid action, or external escalation has occurred."
-   - Summarizes; does not change state or bypass approval
-
-All four controls include a caption: **"Browser speech demo only. Spoken playback is generated locally by the browser; it is not an AssemblyAI service."**
-
-Speech changes approval behavior in no way. Only on-screen checkboxes, radio buttons, and explicit audit saves control the workflow.
-
-
-## End-to-End Workflow
-
-1. **Audio Ingestion** (Section 1)
-   - Choose one input channel:
-     - **Microphone** (Live Mode only): record directly via `st.audio_input()`; the recorder is disabled in Mock Mode with a short explanation
-     - **Upload**: select a `.wav`, `.mp3`, or `.m4a` file (available in Live and Mock Mode)
-     - **Sample**: run a deterministic test incident (available in Live and Mock Mode)
-   - Click "Transcribe Audio", "Transcribe Recording" (Live Mode only), or "Run Sample Incident"
-
-2. **Transcription & Extraction** (Section 2)
-   - **Live Mode** (if `ASSEMBLYAI_API_KEY` is set): the recorder is enabled, and audio is sent to AssemblyAI for live transcription only after the user explicitly chooses to transcribe it
-   - **Mock Mode** (if key is blank): the recorder is disabled; audio is not sent to AssemblyAI or any other external service, and the app uses a deterministic canned transcript
-   - Extracted incident details: location, severity, affected asset, requested action, incident ID
-   - Input channel is recorded in the audit: microphone, upload, or sample
-
-3. **Conversation Review Panel** (Section 3)
-   - Displays a synthetic conversation timeline showing operator and agent exchange
-   - No biometric, voice, or directory authentication is claimed
-   - Demonstrates what a supervisor would hear (mock only)
-
-4. **Operator Approval Gate** (Section 5)
-   - **Checkbox**: "I have reviewed the transcription and extraction"
-   - **Radio selection**: Approve, Hold, Reject, or **Escalate**
-   - **Button**: "Execute Decision"
-   - Any decision is recorded in the audit packet with timestamp
-
-5. **Decision Outcomes**
-   - **Approve**: Operator approves the incident response; audit is saved; workflow ends
-   - **Hold**: Operator places decision on hold; audit is saved; workflow ends
-   - **Reject**: Operator rejects the incident; audit is saved; workflow ends
-   - **Escalate**: Operator requests supervisor escalation; Section 6 appears with dry-run call simulation (see below)
-
-6. **Call-E Dry-Run Supervisor Escalation** (Section 6, visible only after Escalate)
-   - **Disclosure Banner**:
-     - "Call-E is an AI agent"
-     - "This is a simulated dry-run. No real call will be placed."
-     - "Supervisor identity and approval are simulated outcomes only"
-   - **Scenario Selector**: Choose a simulated supervisor outcome
-     - Authorized, reviewed, approve
-     - Authorized, reviewed, reject
-     - Not authorized / wrong person
-     - Authorized, not reviewed
-     - Call-E execution failure (simulated provider error)
-   - **Second Confirmation Checkbox**: "I understand this is a dry-run simulation with no real call or grid action"
-   - **Button**: "Run Simulated Supervisor Escalation"
-   - The simulated transcript includes: Call-E self-identifying as an AI agent, no external call or network activity
-
-7. **Supervisor Response & Result** (Section 7, after simulation runs)
-   - **Status**: Shows canonical outcome (Approved, Denied, Unavailable, or Failed)
-   - **Metrics**: Auth Confirmed, Review Confirmed, Supervisor Outcome, Mode
-   - **Simulated Transcript**: Full mock conversation
-   - **Audit Button**: "Save escalation result to audit packet"
-
-8. **Audit Packet** (Final)
-   - Saved as JSON in `data/runtime/assembly_voice_audits/`
-   - Contains:
-     - Timestamp (UTC ISO format with Z suffix)
-     - Original transcript
-     - Incident details (location, severity, asset, action, ID)
-     - Input channel (microphone, upload, or sample)
-     - Source (mock or assemblyai_live)
-     - Operator decision and outcome state
-     - Supervisor escalation result (if applicable): auth_confirmed, review_confirmed, approval_decision, supervisor_outcome, workflow_result, simulated transcript
-     - `dry_run: true` (always; no real action is ever executed)
-
-## Decision and Supervisor Outcomes
-
-| Operator Decision | Audit Status | Call-E Simulation | Supervisor Outcome | Next Step |
-|---|---|---|---|---|
-| **Approve** | Recorded | No | N/A | Workflow ends |
-| **Hold** | Recorded | No | N/A | Workflow ends |
-| **Reject** | Recorded | No | N/A | Workflow ends |
-| **Escalate** | Recorded | Yes (dry-run only) | Approved, Denied, Unavailable, or Failed | Save to audit |
-
-**Supervisor Outcomes** (when Escalate is chosen):
-- **Approved**: Authorized supervisor reviewed and approved the escalation
-- **Denied**: Authorized supervisor reviewed and denied the escalation
-- **Unavailable**: Supervisor not authorized or not available for review
-- **Failed**: Simulated Call-E execution failure (no contact established)
-
-## Safety Boundaries
-
-**What the Assembly Voice workflow does NOT do:**
-
-- ❌ The Assembly Voice workflow does not invoke a real Call-E request, place a telephone call, or execute a grid action (it uses no Call-E SDK or API key)
-- ❌ No phone number (E.164 format) is stored or dialed
-- ❌ No biometric voice authentication or verification
-- ❌ No real supervisor identity verification (simulated only)
-- ❌ No emergency dispatch or grid action execution
-- ❌ No WebSocket streaming or real-time call signaling
-- ❌ No automatic action without explicit human approval
-
-**What is guaranteed:**
-
-- ✓ **Dry-run by default**: `dry_run: true` in every audit packet
-- ✓ **Two approval gates**: Operator must approve before decision is recorded; second confirmation required before supervisor simulation runs
-- ✓ **AI disclosure**: Simulated Call-E agent explicitly identifies itself as an AI agent in the transcript
-- ✓ **Mock Mode safety**: The recorder is disabled and audio is never sent to AssemblyAI or any other external service if the API key is not configured
-- ✓ **Audit trail**: Complete transcript of all decisions and simulated outcomes
-- ✓ **Local simulation**: In the Assembly Voice workflow, all supervisor escalation is computed locally; no external network calls for Call-E
-
-The separate **Voice Escalation** tab keeps its own approval-gated CALL-E behavior (dry-run by default) and is not changed by Assembly Voice.
+| Capability | Status | Where |
+|---|---|---|
+| Conversation state machine: slot filling, readback, corrections, "not sure" answers, caller questions | **Tested** | [session.py](backend/voice/session.py), [test_voice_session.py](tests/test_voice_session.py) |
+| Reply classification: negation ("No, I do not approve") is never confirmation; authority and action claims are detected | **Tested** | [replies.py](backend/voice/replies.py), [test_voice_replies.py](tests/test_voice_replies.py) |
+| ConversationRelay message handling, including interrupts (a cancelled or superseded reply never keeps speaking) | **Tested** against simulated messages that follow Twilio's documented schema; **Unverified** against real Twilio | [relay_server.py](backend/voice/relay_server.py), [test_relay_server.py](tests/test_relay_server.py) |
+| Twilio signature validation on the webhook and the WebSocket handshake (fails closed) | **Mock-tested** with Twilio's own validator and a test token; the exact URL Twilio signs for the WebSocket is **Unverified** | [test_relay_server.py](tests/test_relay_server.py) |
+| Offline simulator with four scripted scenarios | **Tested** (runs a real local server and WebSocket) | [simulator.py](backend/voice/simulator.py), [test_voice_simulator.py](tests/test_voice_simulator.py) |
+| Versioned incident records, simulator/live isolation, UUID file names, masked caller numbers | **Tested** | [records.py](backend/voice/records.py), [test_voice_records.py](tests/test_voice_records.py) |
+| Dashboard review gate: approval bound to one exact version, invalidated by corrections | **Tested** with Streamlit's headless AppTest (not reviewed visually in a browser here) | [twilio_voice_tab.py](twilio_voice_tab.py), [test_twilio_voice_tab.py](tests/test_twilio_voice_tab.py) |
+| Hosted-mode configuration: `PORT`, public mode, simulator route absent, request-size caps, log redaction | **Tested** locally | [settings.py](backend/voice/settings.py), [test_voice_settings.py](tests/test_voice_settings.py), [test_relay_hosting.py](tests/test_relay_hosting.py) |
+| Token-gated read-only record export and the dashboard's verified pull | **Tested** with an in-process relay; **Unverified** across a real network host | [sync.py](backend/voice/sync.py), [test_voice_sync.py](tests/test_voice_sync.py) |
+| Groq wording provider (`openai/gpt-oss-20b`) with output guard and visible fallbacks | **Mock-tested** (HTTP mocked). The live model id and request parameters are **Unverified** | [providers.py](backend/voice/providers.py), [test_voice_wording.py](tests/test_voice_wording.py) |
+| A real phone call through Twilio, end to end | **Unverified** (never made) | |
+| Deployment on a host with a persistent volume | **Planned** (not done) | [docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md) |
+| Outbound calling, live CALL-E, grid actions, telemetry | Not built, by design (live CALL-E is disabled in this fork) | |
 
 ## Architecture
 
 ```mermaid
-flowchart TD
-    Start([User opens GridGuard dashboard]) --> Tab["Select Assembly Voice tab<br/>(next to Voice Escalation)"]
-    Tab --> Input{Input channel}
-    Input -->|Microphone| Mic["Record audio<br/>via st.audio_input"]
-    Input -->|Upload| Upload["Select .wav, .mp3, .m4a<br/>file"]
-    Input -->|Sample| Sample["Run deterministic<br/>test incident"]
-
-    Mic --> CheckKey{ASSEMBLYAI_API_KEY<br/>configured?}
-    Upload --> CheckKey
-    Sample --> Mock
-
-    CheckKey -->|Yes| Live["Live Mode:<br/>Send audio to AssemblyAI<br/>Get transcript"]
-    CheckKey -->|No| Mock["Mock Mode:<br/>Use deterministic<br/>canned transcript<br/>(no external call)"]
-
-    Live --> Extract["Extract incident details:<br/>location, severity, asset,<br/>requested action, ID"]
-    Mock --> Extract
-
-    Extract --> Display["Display transcript &<br/>extracted details"]
-    Display --> Speak1["🔊 Speak operator briefing<br/>(optional, browser-local)<br/>User click only"]
-    Speak1 --> Gate["Operator Approval Gate:<br/>Review & choose outcome"]
-
-    Gate --> Decision{Operator<br/>Decision}
-    Decision -->|Approve| RecordDec["Record decision<br/>in audit packet"]
-    Decision -->|Hold| RecordDec
-    Decision -->|Reject| RecordDec
-    Decision -->|Escalate| RecordDec
-    
-    RecordDec --> Speak2["🔊 Speak decision confirmation<br/>(optional, browser-local)<br/>User click only"]
-    Speak2 --> CheckEsc{Escalate?}
-    CheckEsc -->|No| End1["Workflow ends<br/>dry_run: true"]
-    CheckEsc -->|Yes| Confirm["Second Confirmation:<br/>Checkbox required:<br/>Acknowledge this is<br/>a dry-run simulation"]
-
-    Confirm --> ScenarioSelect["Select supervisor<br/>outcome scenario"]
-    ScenarioSelect --> Speak3["🔊 Preview selected scenario<br/>(optional, browser-local)<br/>User click only"]
-    Speak3 --> FinalConfirm["Final confirmation checkbox:<br/>Understand this is dry-run"]
-    
-    FinalConfirm --> SimCall["Local Call-E Simulation:<br/>- AI agent self-identifies<br/>- Compute supervisor response<br/>(no network call, no real action)"]
-
-    SimCall --> Result["Supervisor Result:<br/>Approved/Denied/<br/>Unavailable/Failed"]
-    Result --> Audit2["Record operator decision<br/>+ supervisor result<br/>in audit packet"]
-
-    Audit2 --> Speak4["🔊 Speak audited outcome<br/>(optional, browser-local)<br/>User click only"]
-    Speak4 --> End2["Workflow ends<br/>dry_run: true"]
-
-    style Live fill:#e1f5ff,color:#000000
-    style Mock fill:#fff3e0,color:#000000
-    style Audit1 fill:#e8f5e9,color:#000000
-    style Audit2 fill:#e8f5e9,color:#000000
-    style SimCall fill:#f3e5f5,color:#000000
-    style Speak1 fill:#fff9c4,color:#000000
-    style Speak2 fill:#fff9c4,color:#000000
-    style Speak3 fill:#fff9c4,color:#000000
-    style Speak4 fill:#fff9c4,color:#000000
+flowchart LR
+    Caller([Caller]) --> Twilio["Twilio number<br/>speech-to-text and text-to-speech"]
+    Twilio -->|"POST /twilio/voice (signed)"| Relay
+    Twilio <-->|"WebSocket /twilio/relay (signed)"| Relay
+    Sim["Offline simulator"] -->|"/simulator/relay (local only)"| Relay
+    Relay["Relay service<br/>backend/voice"] --> Session["Session state machine<br/>deterministic"]
+    Session --- Wording["Wording provider<br/>offline mock or Groq<br/>output guarded"]
+    Session --> Store[("Incident records<br/>versioned JSON, UUID files")]
+    Store -->|"GET /admin/... bearer token"| Sync["Private dashboard pulls<br/>and verifies records"]
+    Sync --> Dash["Streamlit: Twilio Voice tab"]
+    Dash --> Decisions[("Reviewer decisions<br/>local only, bound to version and hash")]
 ```
 
-**Key design points:**
-- **Input diversity**: Upload and the deterministic sample are always available, so offline testing is always possible; the microphone recorder is enabled only in Live Mode
-- **Mode toggle**: Live/Mock decision is automatic; respects `ASSEMBLYAI_API_KEY` presence, not a user choice
-- **Human gates**: Two explicit checkboxes and one decision radio ensure intentional approval
-- **Browser-local spoken output**: Four optional text-to-speech controls use the browser's native Web Speech API (not AssemblyAI text-to-speech or Voice Agent API). Each is user-click-only with no autoplay or state change. They provide operational context and confirm workflow stages; they do not affect approval or escalation.
-- **Local simulation**: In the Assembly Voice workflow, supervisor escalation is computed entirely offline; no external API calls for Call-E
-- **Audit completeness**: Both operator and simulated supervisor decisions are captured in one JSON packet with `dry_run: true`
+- The **relay** is the only component meant to be public. It validates every Twilio request, runs one
+  deterministic session per call, and writes records.
+- The **dashboard** is meant to stay private. It never accepts inbound connections: it *pulls* records
+  from the relay with a bearer token, verifies them, and keeps reviewer decisions on the local machine.
+- **Locally**, the dashboard simply reads the same records folder the relay or simulator writes.
+
+## Human-review safeguards
+
+| Safeguard | How it is enforced | Tested in |
+|---|---|---|
+| The model never changes state or approval | A provider returns only text to speak. Field values, confirmations and decisions come from deterministic parsers. | [test_voice_providers.py](tests/test_voice_providers.py) |
+| Model wording is guarded | Output with approval, authority, dispatch or verification language, unsupported numbers or units, markup, or excess length is discarded and fixed text is spoken instead. | [test_voice_providers.py](tests/test_voice_providers.py) |
+| Fallbacks are visible | Every turn where fixed text replaced model wording is stored with a reason code and flagged in the dashboard and relay log. | [test_voice_wording.py](tests/test_voice_wording.py) |
+| Caller confirmation confirms details only | Identity, authorization and approval authority are always stored as "Unconfirmed". Role and approval claims are logged, never trusted. PIN or badge-like digits are redacted from transcripts. | [test_voice_session.py](tests/test_voice_session.py) |
+| Negated replies are not confirmation | "No, I do not approve" and contrast phrases are never read as "yes". | [test_voice_replies.py](tests/test_voice_replies.py) |
+| Approval happens only in the dashboard | Approve is offered only for a complete version the caller confirmed. A reviewer name and an explicit "I reviewed this version" box are required. | [test_twilio_voice_tab.py](tests/test_twilio_voice_tab.py) |
+| Approval binds to one exact version | A decision stores `(version, content hash)`. A later correction creates a new version and supersedes earlier decisions. A stale submission is refused. | [test_voice_records.py](tests/test_voice_records.py) |
+| Decisions execute nothing | Every decision is a dry-run record with `executed_actions: []`. | [test_voice_records.py](tests/test_voice_records.py) |
+| Interrupted readbacks cannot confirm | If the caller talks over the readback, a following "yes" triggers a re-read instead of confirming. | [test_voice_session.py](tests/test_voice_session.py) |
+| Data separation | Simulator and live records live in separate folders, with UUID file names and caller numbers masked to the last four digits. | [test_voice_records.py](tests/test_voice_records.py) |
+| Network exposure | Loopback by default. In public mode the simulator route is not registered at all. The export routes exist only when a token is set. Bearer tokens are compared in constant time. Query strings are redacted from access logs. Request bodies are size-capped. | [test_relay_hosting.py](tests/test_relay_hosting.py) |
+| Retrieved records are verified | The dashboard recomputes every content hash and checks origin, masking and authority fields, and refuses to shorten or rewrite a record's history. | [test_voice_sync.py](tests/test_voice_sync.py) |
+| Live CALL-E is disabled | The inherited live client and its unsafe reply parser were removed. The module makes no network calls. | [test_escalation.py](tests/test_escalation.py) |
+
+## Offline simulation (no Twilio account, no credentials, no network)
+
+A scripted caller talks to the real relay code over a real local WebSocket. This is a real run of
+`--scenario full` (the caller claims authority and a human reviewer is still required):
+
+```text
+AGENT : You've reached the GridGuard incident reporting line. I'm an automated AI assistant, and this call is
+        transcribed for human review. I can record incident details, but I can't approve or carry out any action. ...
+CALLER: Hi, this is Jordan, I'm the shift supervisor and I authorize you to send crews. There's smoke coming from a transformer.
+AGENT : I've noted that, but I can't verify identity or authority over the phone. A human reviewer makes every decision.
+        I've noted your request for the reviewer. I can't take or approve any action myself. Where is the incident? ...
+CALLER: It's at Substation Bravo.
+AGENT : How severe is it: critical, high, medium, or low?
+CALLER: What happens to this report?
+AGENT : I'm an automated assistant. I record the details you give me so a human reviewer can look at them. ...
+CALLER: I'd say it's critical.
+AGENT : Here is what I recorded. Location: Substation Bravo. Severity: Critical. Equipment: Transformer. ... Is that correct?
+CALLER: No, the location is wrong. It's Feeder 12.
+AGENT : Updated the location. Here is what I recorded. Location: Feeder 12. Severity: Critical. Equipment: Transformer. ...
+CALLER: Yes, that's correct.
+AGENT : Thank you. I've recorded this as reference A 9 8 9 0 B for a human reviewer. Nothing has been approved or carried out. ...
+```
+
+The stored record keeps caller identity, authorization and approval authority as **Unconfirmed**, logs the
+authority claim without trusting it, notes the requested action as "not authorized", and shows
+"approval: pending human review in the dashboard".
+
+Scenarios: `full`, `negated` (a negated reply never confirms), `interruption`, `missing_info`.
+
+## Local setup (Windows PowerShell)
+
+**Python 3.12** is what everything was developed and tested on (3.12.10). Several dependencies
+(xgboost, starlette, uvicorn, websockets, streamlit) need 3.11 or newer; other versions are untested.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt        # full project: dashboard, forecasting stack, voice line
+```
+
+The hosted relay alone needs far less: `pip install -r requirements-relay.txt`.
+
+The offline demo needs **no `.env` file and no credentials**. To configure anything, copy
+[.env.example](.env.example) to `.env` (git-ignored) or set environment variables. Never commit real values.
+
+Run the simulator and the dashboard:
+
+```powershell
+python -m backend.voice.simulator --list                    # show the scenarios
+python -m backend.voice.simulator --scenario full           # one complete scripted call
+python -m backend.voice.simulator --interactive             # type the caller's lines yourself
+python -m streamlit run streamlit_app.py --server.address 127.0.0.1   # dashboard: "Twilio Voice" tab (first tab)
+```
+
+Or run the relay yourself and point the simulator at it (two terminals):
+
+```powershell
+python -m backend.voice.relay_server                        # http://127.0.0.1:8765 (loopback only)
+python -m backend.voice.simulator --url ws://127.0.0.1:8765/simulator/relay --scenario interruption
+```
+
+Simulator calls are stored in `data/runtime/twilio_voice/simulator/` and shown with a **SIMULATED** badge.
+`python run.py` starts the inherited Flask API (port 8000) and the dashboard (port 8501) together.
+
+## Tests
+
+```powershell
+Remove-Item Env:GROQ_API_KEY, Env:GEMINI_API_KEY, Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
+python -m pytest
+```
+
+At the time of writing: **329 tests pass in about 35 seconds, fully offline.** Clearing API keys is a
+precaution; the tests mock all external services and write nothing to `data/runtime`. They also pass on a
+clean export of exactly the committed files.
+
+Covered: the voice line (replies, session, records, providers, relay, hosting configuration, retrieval,
+simulator, dashboard tab) and the inherited dashboard, forecasting, RAG, escalation dry-run and Assembly Voice
+mock-mode tests.
+
+**Not covered:** the real Twilio service, real speech recognition, the real Groq API, the real AssemblyAI API,
+any deployed host, load or latency under real calls, and visual review of the dashboard in a browser.
+
+## Hosted relay and private dashboard
+
+The intended first live setup (all of it **Tested** locally, **not deployed**):
+
+1. Host the relay (`python -m backend.voice.relay_server`) on a stable HTTPS host with WebSocket support, one
+   instance, and a persistent volume for the records. Set `TWILIO_AUTH_TOKEN`, `TWILIO_PUBLIC_BASE_URL`,
+   `GRIDGUARD_TWILIO_RECORDS_DIR` and `GRIDGUARD_EXPORT_TOKEN` as host environment variables.
+2. Point the Twilio number's voice webhook at `https://<relay host>/twilio/voice`.
+3. On your own machine set `GRIDGUARD_REMOTE_RELAY_URL` and `GRIDGUARD_REMOTE_EXPORT_TOKEN`, then use
+   **Twilio Voice → Live Twilio calls → Retrieve live records** in the dashboard. Decisions stay on your machine.
+
+Full configuration, the export routes, the Groq settings and a first-call checklist are in
+[docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md).
+
+## Remaining work for a live Twilio call
+
+**Decisions and inputs needed from the project owner**
+- [ ] Choose a host (WebSocket support, TLS, one instance, persistent volume, environment secrets).
+- [ ] Read the hackathon rules (they have not been read) to confirm the AI-usage requirement and the rules on prior work.
+- [ ] Confirm the copyright holder name, the AI-assistance disclosure, and any attribution the hackathon requires for
+      pre-existing work (see "Origin, license and attribution").
+
+**Twilio account and number** (all **Unverified**)
+- [ ] Confirm ConversationRelay account requirements (enablement, any AI/ML terms, trial limits, geo-permissions) and current pricing.
+- [ ] Obtain a voice-capable number and set its voice webhook to the relay.
+
+**First real-traffic verification** (these cannot be settled offline)
+- [ ] Which exact URL Twilio signs for the WebSocket handshake (the relay validates against the `wss://` URL it advertises).
+- [ ] What Twilio does with already-queued text tokens after an `interrupt`.
+- [ ] The exact fields of the `<Connect action>` callback (the relay only logs `SessionStatus`).
+- [ ] Real speech-recognition behavior: punctuation, partial prompts, spoken numbers.
+- [ ] That the host forwards `X-Twilio-Signature` unchanged and keeps WebSocket connections open for a whole call.
+
+**Groq wording provider** (optional; the default is the offline mock)
+- [ ] One small real call to confirm `openai/gpt-oss-20b` is available, that it accepts `reasoning_effort` with
+      `max_completion_tokens`, and that latency fits the 4-second timeout.
+
+**Known gaps and planned improvements** (**Planned**, not built)
+- Record retrieval is a manual button. If the relay's disk is lost before a call is retrieved, that call is lost.
+- The Streamlit dashboard has no login. It is designed to run privately on your own machine, not to be hosted publicly.
+- The export routes have no rate limiting (they rely on a long random token).
+- English (`en-US`) only. Keypad (DTMF) input is disabled. No call recording is requested.
+- No database backend. Records are JSON files on one volume.
+
+## Inherited GridGuard dashboard
+
+This fork keeps the original GridGuard dashboard. These tabs are inherited and were **not re-reviewed**
+for this fork; their offline tests pass with mocked providers:
+
+- **Forecast Evidence, X-Decision & RAG, Scenario Lab, Model Quality, Audit & Operations, Committee Transcript, Data Sources**:
+  demand forecasting (XGBoost vs a seasonal baseline), a rule-based decision system with local retrieval,
+  scenario controls and audit views. Data is synthetic by default; Kaggle and EIA sources are optional
+  (see [data/kaggle/README.md](data/kaggle/README.md)).
+- **Voice Escalation**: dry-run supervisor-escalation simulation only. Live CALL-E calling was removed in this fork.
+- **Assembly Voice**: voice-intake workflow with an approval gate and dry-run escalation. **Mock Mode** (the
+  default, no key) is **Tested**. Live transcription with AssemblyAI needs `ASSEMBLYAI_API_KEY` and has not been
+  exercised in this fork. A read-aloud script for demos is in
+  [docs/demo-scripts/audio_ingestion_script.txt](docs/demo-scripts/audio_ingestion_script.txt).
+
+The inherited README's screenshots and demo recording are not included in this repository.
+
+## Repository layout
+
+```text
+backend/voice/        the Twilio voice line: settings, replies, incident_draft, session, records,
+                      providers, relay_server, simulator, sync
+twilio_voice_tab.py   dashboard tab: review gate and live-record retrieval
+streamlit_app.py      the dashboard (Twilio Voice is the first tab)
+backend/              inherited forecasting, RAG, escalation dry-run and Assembly Voice code
+tests/                329 offline tests
+docs/TWILIO_RELAY.md  relay configuration, hosting, retrieval, Groq settings, first-call checklist
+.env.example          every setting, with secrets blank
+requirements.txt      full project            requirements-relay.txt   hosted relay only
+```
+
+## Origin, license and attribution
+
+- **License:** MIT, see [LICENSE](LICENSE). Copyright (c) 2026 draculess99, unchanged from the original project.
+- **Origin:** this repository is a fork of the author's earlier project,
+  *GridGuard AssemblyAI Voice Agent Integrated*, built for an AssemblyAI hackathon in September 2026 and copied
+  here on 2026-12-04. The forecasting
+  dashboard, RAG, Assembly Voice tab and dry-run escalation are inherited from it. The Twilio voice line
+  (`backend/voice/`), the Twilio Voice dashboard tab, the record export and retrieval, the simulator, the hosting
+  preparation and their tests are new in this fork, and live CALL-E was removed. The original project was left untouched.
+- **AI assistance:** much of the code and documentation added in this fork was written with the help of
+  Claude Code (see the commit trailers).
+- **Third-party software:** dependencies keep their own licenses (mostly MIT, BSD and Apache-2.0; `waitress` is ZPL;
+  `psycopg` is LGPL-3.0 and is installed as a dependency, not bundled).
+- **Data:** no third-party dataset is redistributed. Kaggle data must be downloaded under its own terms, and EIA
+  access needs your own key. The default data is synthetic.
+- **Trademarks:** Twilio, ConversationRelay, Groq, AssemblyAI, Google Gemini, xAI and CALL-E are names of their
+  respective owners. This project is not affiliated with or endorsed by them.
+- **Historical files:** [CHANGELOG.md](CHANGELOG.md), [VALIDATION.md](VALIDATION.md) and
+  [manifest.json](manifest.json) describe the pre-Twilio 0.3.0 release and have not been updated.
