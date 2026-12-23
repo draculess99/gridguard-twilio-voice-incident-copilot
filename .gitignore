@@ -1,0 +1,21 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.pytest_cache/
+data/runtime/*.json
+data/runtime/assembly_voice_audits/
+# Historical AssemblyAI-era records (contain live-recording transcripts); kept local, see its README.
+data/archive/
+# Twilio voice incident records and review decisions (call transcripts, simulator and live)
+data/runtime/twilio_voice/
+# Per-user Claude settings and the backup of the copied project's old settings
+.claude/settings.local.json
+.claude/settings-backup-*/

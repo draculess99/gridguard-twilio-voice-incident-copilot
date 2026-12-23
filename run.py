@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import threading
+import time
+
+from dotenv import load_dotenv
+from waitress import serve
+
+from backend.api import create_app
+
+load_dotenv()
+
+# Local development binds to loopback only. Set GRIDGUARD_BIND_HOST=0.0.0.0 deliberately for deployment.
+BIND_HOST = os.getenv("GRIDGUARD_BIND_HOST", "127.0.0.1").strip() or "127.0.0.1"
+
+
+def run_api() -> None:
+    port = int(os.getenv("GRIDGUARD_API_PORT", "8000"))
+    serve(create_app(), host=BIND_HOST, port=port, threads=4)
+
+
+def main() -> None:
+    api_thread = threading.Thread(target=run_api, daemon=True, name="gridguard-api")
+    api_thread.start()
+    time.sleep(0.4)
+
+    streamlit_port = os.getenv("PORT", "8501")
+    command = [
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        "streamlit_app.py",
+        f"--server.address={BIND_HOST}",
+        f"--server.port={streamlit_port}",
+        "--server.headless=true",
+        "--browser.gatherUsageStats=false",
+    ]
+    raise SystemExit(subprocess.call(command))
+
+
+if __name__ == "__main__":
+    main()

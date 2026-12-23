@@ -1,0 +1,10 @@
+# Hosted ConversationRelay service only (python -m backend.voice.relay_server).
+# The full requirements.txt also installs the dashboard / data-science stack (streamlit, pandas,
+# scikit-learn, xgboost, shap, ...), which the relay never imports. Keep the two files in step:
+# every package here is also listed in requirements.txt with the same bounds.
+starlette>=1.0,<2
+uvicorn>=0.30,<1
+websockets>=13,<18        # uvicorn's WebSocket implementation
+twilio>=9.14,<10          # X-Twilio-Signature validation (HTTP and WebSocket handshake)
+requests>=2.32,<3         # Groq calls via backend/llm_providers.py (only used if GRIDGUARD_VOICE_PROVIDER=groq)
+python-dotenv>=1.1,<2     # optional .env loading for local runs
