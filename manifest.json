@@ -55,7 +55,7 @@
     "date": "2026-12-25",
     "report": "VALIDATION.md",
     "environment": "Windows 11, Python 3.12.10, offline (API keys removed, outbound HTTP blocked)",
-    "automated_tests_passed": 337,
+    "automated_tests_passed": 350,
     "automated_tests_failed": 0,
     "streamlit_tabs": 10,
     "source_compilation": "passed (70 Python files)",
@@ -101,6 +101,15 @@
     "tests/test_relay_hosting.py",
     "tests/test_voice_sync.py",
     "tests/test_twilio_voice_tab.py",
-    "tests/test_docs.py"
-  ]
+    "tests/test_docs.py",
+    "Dockerfile",
+    "constraints-relay.txt",
+    "docs/RAILWAY.md",
+    "tests/test_deployment_files.py"
+  ],
+  "deployment": {
+    "target": "Railway (Dockerfile build, one service, one volume)",
+    "status": "prepared and rehearsed locally; not deployed",
+    "guide": "docs/RAILWAY.md"
+  }
 }

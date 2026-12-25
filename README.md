@@ -153,7 +153,7 @@ Remove-Item Env:GROQ_API_KEY, Env:GEMINI_API_KEY, Env:OPENAI_API_KEY -ErrorActio
 python -m pytest
 ```
 
-At the time of writing: **337 tests pass in about 35 seconds, fully offline.** Clearing API keys is a
+At the time of writing: **350 tests pass in about 35 seconds, fully offline.** Clearing API keys is a
 precaution; the tests mock all external services and write nothing to `data/runtime`. They also pass on a
 clean export of exactly the committed files.
 
@@ -176,7 +176,9 @@ The intended first live setup (all of it **Tested** locally, **not deployed**):
    **Twilio Voice → Live Twilio calls → Retrieve live records** in the dashboard. Decisions stay on your machine.
 
 Full configuration, the export routes, the Groq settings and a first-call checklist are in
-[docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md).
+[docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md). A Railway deployment is **prepared but not deployed**: the
+[Dockerfile](Dockerfile), pinned [constraints](constraints-relay.txt) and step-by-step [docs/RAILWAY.md](docs/RAILWAY.md)
+exist and were rehearsed locally, but nothing has been built or run on Railway.
 
 ## Remaining work for a live Twilio call
 
@@ -233,7 +235,7 @@ backend/voice/        the Twilio voice line: settings, replies, incident_draft, 
 twilio_voice_tab.py   dashboard tab: review gate and live-record retrieval
 streamlit_app.py      the dashboard (Twilio Voice is the first tab)
 backend/              inherited forecasting, RAG, escalation dry-run and Assembly Voice code
-tests/                337 offline tests
+tests/                350 offline tests
 docs/TWILIO_RELAY.md  relay configuration, hosting, retrieval, Groq settings, first-call checklist
 .env.example          every setting, with secrets blank
 requirements.txt      full project            requirements-relay.txt   hosted relay only

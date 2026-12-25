@@ -1,0 +1,21 @@
+# What `railway up` may upload. Railway also applies .gitignore, but the recording, screenshots and scratch
+# files are untracked (not ignored), so they would otherwise be uploaded to the builder.
+# Allow-list: ignore every top-level entry except what the Dockerfile needs.
+/*
+!/Dockerfile
+!/requirements-relay.txt
+!/constraints-relay.txt
+!/backend/
+# ...and inside backend/, only what the Dockerfile copies.
+/backend/*
+!/backend/__init__.py
+!/backend/llm_providers.py
+!/backend/token_meter.py
+!/backend/voice/
+# Never upload bytecode or any env/key file, even from inside an allowed folder.
+**/__pycache__/
+*.pyc
+.env
+.env.*
+*.pem
+*.key

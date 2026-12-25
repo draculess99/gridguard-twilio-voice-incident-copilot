@@ -1,0 +1,8 @@
+# For local `docker build` (the Dockerfile only COPYs what it needs; this keeps the build context small and clean).
+*
+!Dockerfile
+!requirements-relay.txt
+!constraints-relay.txt
+!backend/
+**/__pycache__/
+*.pyc

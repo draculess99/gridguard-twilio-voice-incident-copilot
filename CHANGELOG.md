@@ -5,7 +5,7 @@
 This fork adds an inbound Twilio ConversationRelay incident line to GridGuard. Work began around 2026-12-04 (approximate), when
 the project was copied from the original, and finished in two milestones (around 2026-12-09 and 2026-12-20); it was
 documented on 2026-12-22 and last updated on 2026-12-25. **No real Twilio call has been made.** Everything below is
-tested offline (337 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.md)) unless it is listed under
+tested offline (350 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.md)) unless it is listed under
 "Not verified". The project name "GridGuard AI" is kept in the dashboard, the API and `manifest.json` for compatibility.
 
 ### Added
@@ -36,9 +36,12 @@ tested offline (337 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.
   `/admin/incidents/<id>` routes (absent unless `GRIDGUARD_EXPORT_TOKEN` is set), and a dashboard panel that pulls
   live records, verifies them (recomputed content hashes, live origin, masked caller, no history rewrite) and keeps
   reviewer decisions on the local machine.
+- **Railway deployment preparation (not deployed):** a relay-only `Dockerfile` (no dashboard in the image), pinned
+  `constraints-relay.txt`, `.railwayignore` and `.dockerignore` allow-lists so the recording, screenshots and scratch files
+  cannot be uploaded, and `docs/RAILWAY.md` (variables, volume path, steps, simulator and dashboard safeguards, costs).
 - **Documentation:** a rewritten README, `docs/TWILIO_RELAY.md` (configuration, hosting, retrieval, Groq settings,
   first-call checklist), and tests that keep documentation links valid.
-- **Tests:** the suite grew from 73 tests (measured in the initial audit, before any Twilio work) to 337.
+- **Tests:** the suite grew from 73 tests (measured in the initial audit, before any Twilio work) to 350.
 
 ### Changed
 
@@ -71,7 +74,7 @@ tested offline (337 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.
 
 No real Twilio call; the exact URL Twilio signs for the WebSocket handshake; behavior of queued tokens after an
 interrupt; the `<Connect action>` callback fields; real speech recognition; the live Groq model and request options;
-any hosted deployment. See [VALIDATION.md](VALIDATION.md) and [docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md).
+any hosted deployment, including the Docker image build and Railway's behavior (the deployment files were only rehearsed locally). See [VALIDATION.md](VALIDATION.md) and [docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md).
 
 ### Not included in this repository
 

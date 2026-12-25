@@ -7,7 +7,7 @@ original project (release 0.3.0) is kept at the end as history.
 
 | | |
 |---|---|
-| Automated tests | **337 passed, 0 failed** (32 s) on 2026-12-25 |
+| Automated tests | **350 passed, 0 failed** (36 s) on 2026-12-25 |
 | Environment | Windows 11 Pro, Python 3.12.10, fully offline (see below) |
 | Live Twilio call verified | **No. No real Twilio call has ever been made.** |
 | Live Groq call verified | **No.** Groq is tested only against mocked HTTP. |
@@ -41,7 +41,7 @@ Additional results on the same date:
 - Before each commit (2026-12-22 and 2026-12-25) the suite also passed on an export containing only the
   files to be committed (no `.venv`, no runtime data, none of the excluded files), so the commits do not depend on them.
 
-## What the 337 tests cover
+## What the 350 tests cover
 
 | Area | Tests | Covers |
 |---|---:|---|
@@ -54,7 +54,8 @@ Additional results on the same date:
 | Record retrieval | 36 | Verified pull into the private dashboard, hash-chain checks, rollback and tampering rejected, token handling |
 | Simulator | 5 | Scripted scenarios against a real local server and WebSocket |
 | Dashboard Twilio Voice tab | 14 | Review gate, invalidation on correction, origin separation, retrieval panel, fallback warnings |
-| Documentation | 13 | Relative links resolve and no references to unpublished media in the README, relay guide, changelog and this report; license and README labels; `manifest.json` lists only existing files; counts and dates agree across documents |
+| Deployment files | 11 | Dockerfile contents and start command, no dashboard or secrets in the image, import coverage, upload allow-list replayed with git, pinned constraints, the relay booting from exactly the image files |
+| Documentation | 15 | Relative links resolve and no references to unpublished media in the README, relay guide, changelog and this report; license and README labels; `manifest.json` lists only existing files; counts and dates agree across documents |
 | Inherited tabs and logic | 67 | Forecasting, risk, RAG, memory and tokens, Kaggle and EIA adapters, benchmarks, persistence, Flask API, Assembly Voice (Mock Mode), dry-run escalation (rewritten for this fork: live CALL-E is disabled) |
 
 The inherited-area count includes two tests added for the Groq reasoning options, one that guards the `/api/status`
@@ -69,6 +70,11 @@ calls were replaced by dry-run and "live is disabled" tests.
   credentials, then exercised signed and unsigned requests, a signed WebSocket call, the export routes and the
   dashboard pull over loopback HTTP. It found one real defect (the export token appeared in the access log when a
   client put it in a URL), which was fixed and covered by tests. The script is not part of the repository.
+- **Local rehearsal of the Railway deployment, 2026-12-25:** a one-off script assembled the 15 files the Dockerfile copies,
+  applied the Dockerfile's own environment and start command (dashboard and ML packages made unimportable), and ran three
+  stages with fake credentials: no Twilio variables (healthcheck passes, live routes answer 503), fully configured (signed
+  webhook and WebSocket, export, retrieval), and a restart on the same records folder (records survived). The same checks are
+  in `tests/test_deployment_files.py`. The script is not part of the repository.
 - **Pattern scans for secrets and personal data** were run on the files before each commit. They are a safeguard,
   not a guarantee, and this project has not had a security audit.
 
@@ -86,6 +92,9 @@ None of the following has been run against the real service. The code for each i
 - Groq: that `openai/gpt-oss-20b` is available, accepts `reasoning_effort` with `max_completion_tokens`, and
   responds within the 4-second timeout.
 - A hosted deployment: WebSocket idle limits, forwarding of the `X-Twilio-Signature` header, persistence of the volume.
+- **The Docker image has never been built** (no base image is cached here) and **nothing has been deployed to Railway**:
+  `PORT` injection, the `0.0.0.0` bind, Linux wheels for the 24 pinned packages, and the `${{RAILWAY_PUBLIC_DOMAIN}}` reference
+  are all unverified. See [docs/RAILWAY.md](docs/RAILWAY.md).
 - Live AssemblyAI transcription, live EIA data, live Grok/xAI and Gemini calls, and PostgreSQL persistence.
 - Visual review of the dashboard in a browser, and behavior under load or real-call latency.
 
@@ -95,7 +104,7 @@ None of the following has been run against the real service. The code for each i
 
 *This is the report that shipped with the original GridGuard AssemblyAI project. It is kept for history. Its
 date was not recorded, it was not re-run as written, and it does not describe the Twilio fork. Its counts are
-superseded by the results above; the inherited tests it refers to are part of today's 337.*
+superseded by the results above; the inherited tests it refers to are part of today's 350.*
 
 Validated for the three-source/X-Decision/RAG release:
 

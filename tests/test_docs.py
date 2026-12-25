@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = ["README.md", "docs/TWILIO_RELAY.md", "CHANGELOG.md", "VALIDATION.md"]
+DOCS = ["README.md", "docs/TWILIO_RELAY.md", "docs/RAILWAY.md", "CHANGELOG.md", "VALIDATION.md"]
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 # Recordings and screenshots inherited from the original project are not cleared for publication.
 UNPUBLISHED = re.compile(r"docs/images/|docs/demo-assets/|\.(png|jpe?g|gif|m4a|mp3|wav)\b", re.IGNORECASE)

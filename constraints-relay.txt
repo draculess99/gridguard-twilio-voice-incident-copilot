@@ -1,0 +1,28 @@
+# Exact versions the relay was tested with (Python 3.12), for reproducible hosted builds.
+# Used as a constraints file: pip install -r requirements-relay.txt -c constraints-relay.txt
+# Generated from the tested virtualenv's dependency closure for requirements-relay.txt; regenerate it
+# (and re-run the tests) whenever requirements-relay.txt or the tested versions change.
+aiohappyeyeballs==2.7.1
+aiohttp==3.14.5
+aiohttp-retry==2.9.1
+aiosignal==1.4.0
+anyio==4.16.0
+attrs==26.1.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+frozenlist==1.8.0
+h11==0.16.0
+idna==3.21
+multidict==7.2.1
+propcache==0.5.4
+pyjwt==2.15.1
+python-dotenv==1.2.4
+requests==2.34.2
+starlette==1.10.0
+twilio==9.14.0
+typing-extensions==4.16.0
+urllib3==2.8.0
+uvicorn==0.55.0
+websockets==17.4
+yarl==1.25.1

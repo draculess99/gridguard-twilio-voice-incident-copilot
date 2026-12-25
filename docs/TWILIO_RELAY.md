@@ -71,6 +71,8 @@ A relay is in **public mode** when `TWILIO_PUBLIC_BASE_URL` is set *or* it binds
 
 ## Hosted relay (first live call, no tunnel)
 
+For Railway specifically (Dockerfile, variables, volume path, steps, costs), see [RAILWAY.md](RAILWAY.md).
+
 Requirements for the host (any provider): a stable public HTTPS hostname with WebSocket support (TLS terminated for you),
 **one** instance, a **persistent volume** for the records, environment-variable secrets, and a start command.
 
