@@ -60,7 +60,8 @@ def create_app() -> Flask:
         return jsonify(
             {
                 "application": "GridGuard AI",
-                "stage": "MVP-3 three-source decision intelligence",
+                # Descriptive text only (nothing parses it). The Twilio voice relay is a separate service.
+                "stage": "0.4.0 prototype: three-source decision intelligence API (the Twilio voice relay runs as a separate service)",
                 "forecast_model": "XGBoost",
                 "decision_system": "X-Decision hybrid expert system + RAG + optional LLM",
                 "persistence": get_decision_store().status(),

@@ -55,15 +55,18 @@ def _manifest():
     return json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
 
 
-def test_manifest_is_valid_json_and_lists_only_existing_files():
+def test_manifest_is_valid_json_and_key_files_exist():
     manifest = _manifest()
-    missing = [f for f in manifest["files"] if not (ROOT / f).is_file()]
+    assert "files" not in manifest, "the full file list was replaced by a short key_files list"
+    key_files = manifest["key_files"]
+    missing = [f for f in key_files if not (ROOT / f).is_file()]
     assert not missing, f"manifest.json lists files that do not exist: {missing}"
-    assert len(manifest["files"]) == len(set(manifest["files"])), "duplicate entries in manifest.json"
-    assert not [f for f in manifest["files"] if UNPUBLISHED.search(f)], "manifest lists unpublished media"
-    for essential in ("README.md", "LICENSE", "CHANGELOG.md", "VALIDATION.md", "manifest.json", "requirements-relay.txt",
+    assert len(key_files) == len(set(key_files)), "duplicate entries in manifest.json"
+    assert len(key_files) < 60, "key_files is meant to be a short list; use `git ls-files` for everything"
+    assert not [f for f in key_files if UNPUBLISHED.search(f)], "manifest lists unpublished media"
+    for essential in ("README.md", "LICENSE", "CHANGELOG.md", "VALIDATION.md", "requirements-relay.txt",
                       "backend/voice/relay_server.py", "backend/voice/sync.py", "tests/test_docs.py"):
-        assert essential in manifest["files"], f"{essential} is missing from manifest.json"
+        assert essential in key_files, f"{essential} is missing from manifest.json"
 
 
 def test_manifest_keeps_the_compatible_name_and_never_claims_live_verification():

@@ -153,7 +153,7 @@ Remove-Item Env:GROQ_API_KEY, Env:GEMINI_API_KEY, Env:OPENAI_API_KEY -ErrorActio
 python -m pytest
 ```
 
-At the time of writing: **336 tests pass in about 35 seconds, fully offline.** Clearing API keys is a
+At the time of writing: **337 tests pass in about 35 seconds, fully offline.** Clearing API keys is a
 precaution; the tests mock all external services and write nothing to `data/runtime`. They also pass on a
 clean export of exactly the committed files.
 
@@ -233,7 +233,7 @@ backend/voice/        the Twilio voice line: settings, replies, incident_draft, 
 twilio_voice_tab.py   dashboard tab: review gate and live-record retrieval
 streamlit_app.py      the dashboard (Twilio Voice is the first tab)
 backend/              inherited forecasting, RAG, escalation dry-run and Assembly Voice code
-tests/                336 offline tests
+tests/                337 offline tests
 docs/TWILIO_RELAY.md  relay configuration, hosting, retrieval, Groq settings, first-call checklist
 .env.example          every setting, with secrets blank
 requirements.txt      full project            requirements-relay.txt   hosted relay only
@@ -244,7 +244,7 @@ requirements.txt      full project            requirements-relay.txt   hosted re
 - **License:** MIT, see [LICENSE](LICENSE). Copyright (c) 2026 draculess99, unchanged from the original project.
 - **Origin:** this repository is a fork of the author's earlier project,
   *GridGuard AssemblyAI Voice Agent Integrated*, built for an AssemblyAI hackathon in September 2026 and copied
-  here on 2026-12-04. The forecasting
+  here around 2026-12-04 (approximate). The forecasting
   dashboard, RAG, Assembly Voice tab and dry-run escalation are inherited from it. The Twilio voice line
   (`backend/voice/`), the Twilio Voice dashboard tab, the record export and retrieval, the simulator, the hosting
   preparation and their tests are new in this fork, and live CALL-E was removed. The original project was left untouched.
@@ -257,5 +257,5 @@ requirements.txt      full project            requirements-relay.txt   hosted re
 - **Trademarks:** Twilio, ConversationRelay, Groq, AssemblyAI, Google Gemini, xAI and CALL-E are names of their
   respective owners. This project is not affiliated with or endorsed by them.
 - **Project documents:** [CHANGELOG.md](CHANGELOG.md), [VALIDATION.md](VALIDATION.md) and
-  [manifest.json](manifest.json) were brought up to date for the Twilio fork on 2026-12-22. Entries for
+  [manifest.json](manifest.json) were brought up to date for the Twilio fork (most recently on 2026-12-25). Entries for
   releases 0.1.0 to 0.3.0 (and the 0.3.0 validation report) describe the original project and are kept as history.

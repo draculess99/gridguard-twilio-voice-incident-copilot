@@ -2,9 +2,10 @@
 
 ## 0.4.0 — Twilio Voice Incident Copilot (prototype, unreleased)
 
-This fork adds an inbound Twilio ConversationRelay incident line to GridGuard. Work began on 2026-12-04, when the
-project was copied from the original, and finished in two milestones (2026-12-09 and 2026-12-20); it was documented on 2026-12-22. **No real Twilio call has been made.** Everything below is
-tested offline (336 tests passing on 2026-12-22, see [VALIDATION.md](VALIDATION.md)) unless it is listed under
+This fork adds an inbound Twilio ConversationRelay incident line to GridGuard. Work began around 2026-12-04 (approximate), when
+the project was copied from the original, and finished in two milestones (around 2026-12-09 and 2026-12-20); it was
+documented on 2026-12-22 and last updated on 2026-12-25. **No real Twilio call has been made.** Everything below is
+tested offline (337 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.md)) unless it is listed under
 "Not verified". The project name "GridGuard AI" is kept in the dashboard, the API and `manifest.json` for compatibility.
 
 ### Added
@@ -37,7 +38,7 @@ tested offline (336 tests passing on 2026-12-22, see [VALIDATION.md](VALIDATION.
   reviewer decisions on the local machine.
 - **Documentation:** a rewritten README, `docs/TWILIO_RELAY.md` (configuration, hosting, retrieval, Groq settings,
   first-call checklist), and tests that keep documentation links valid.
-- **Tests:** the suite grew from 73 tests (measured in the initial audit, before any Twilio work) to 336.
+- **Tests:** the suite grew from 73 tests (measured in the initial audit, before any Twilio work) to 337.
 
 ### Changed
 
@@ -50,6 +51,9 @@ tested offline (336 tests passing on 2026-12-22, see [VALIDATION.md](VALIDATION.
 - Groq: the default voice model is now `openai/gpt-oss-20b` (with `reasoning_effort` and a reasoning-sized token
   budget). The shared `llm_providers` module accepts extra request options, treats a null reply as empty, and no
   longer offers `llama-3.1-8b-instant` or `llama-3.3-70b-versatile`, which Groq announced for shutdown.
+- `/api/status` reports a new `stage` description for this release ("0.4.0 prototype: ..."). Its keys and
+  `application: "GridGuard AI"` are unchanged, and a test now guards that contract.
+- `manifest.json` lists a short set of key files (`key_files`) instead of every file, and no longer lists missing files.
 - `.gitignore` now also excludes `.env.*` (except `.env.example`), key files, Twilio runtime records and the archive.
 - Runtime records from the original project were moved to `data/archive/` (not committed) so that `data/runtime/`
   holds only Twilio-era records.

@@ -1,13 +1,13 @@
 # Validation report — GridGuard Twilio Voice Incident Copilot 0.4.0 (prototype)
 
-**Report date: 2026-12-22.** This report covers this repository's Twilio fork. The earlier report for the
+**Report date: 2026-12-25.** This report covers this repository's Twilio fork. The earlier report for the
 original project (release 0.3.0) is kept at the end as history.
 
 ## Summary
 
 | | |
 |---|---|
-| Automated tests | **336 passed, 0 failed** (38 s) on 2026-12-22 |
+| Automated tests | **337 passed, 0 failed** (32 s) on 2026-12-25 |
 | Environment | Windows 11 Pro, Python 3.12.10, fully offline (see below) |
 | Live Twilio call verified | **No. No real Twilio call has ever been made.** |
 | Live Groq call verified | **No.** Groq is tested only against mocked HTTP. |
@@ -36,10 +36,12 @@ Additional results on the same date:
 - The timing-sensitive files (relay, hosting, retrieval, simulator, dashboard tab) passed **5 of 5** repeated runs.
 - The suite creates no files under `data/runtime/`.
 - A headless Streamlit `AppTest` loaded the real `streamlit_app.py`: 10 tabs, no exception.
-- Before each of the first two commits (both 2026-12-22) the suite also passed on an export containing only the
+- `GET /api/status` on the real Flask app returns the same eight keys as before with `application: "GridGuard AI"`;
+  only the descriptive `stage` text changed.
+- Before each commit (2026-12-22 and 2026-12-25) the suite also passed on an export containing only the
   files to be committed (no `.venv`, no runtime data, none of the excluded files), so the commits do not depend on them.
 
-## What the 336 tests cover
+## What the 337 tests cover
 
 | Area | Tests | Covers |
 |---|---:|---|
@@ -53,10 +55,10 @@ Additional results on the same date:
 | Simulator | 5 | Scripted scenarios against a real local server and WebSocket |
 | Dashboard Twilio Voice tab | 14 | Review gate, invalidation on correction, origin separation, retrieval panel, fallback warnings |
 | Documentation | 13 | Relative links resolve and no references to unpublished media in the README, relay guide, changelog and this report; license and README labels; `manifest.json` lists only existing files; counts and dates agree across documents |
-| Inherited tabs and logic | 66 | Forecasting, risk, RAG, memory and tokens, Kaggle and EIA adapters, benchmarks, persistence, Flask API, Assembly Voice (Mock Mode), dry-run escalation (rewritten for this fork: live CALL-E is disabled) |
+| Inherited tabs and logic | 67 | Forecasting, risk, RAG, memory and tokens, Kaggle and EIA adapters, benchmarks, persistence, Flask API, Assembly Voice (Mock Mode), dry-run escalation (rewritten for this fork: live CALL-E is disabled) |
 
-The inherited-area count includes two tests added for the Groq reasoning options and 11 escalation tests rewritten
-for this fork. The suite started this work at 73 tests (measured in the initial audit, before any Twilio work). The 13 tests that mocked live CALL-E
+The inherited-area count includes two tests added for the Groq reasoning options, one that guards the `/api/status`
+contract, and 11 escalation tests rewritten for this fork. The suite started this work at 73 tests (measured in the initial audit, before any Twilio work). The 13 tests that mocked live CALL-E
 calls were replaced by dry-run and "live is disabled" tests.
 
 ## Other checks (not repeatable from this repository)
@@ -93,7 +95,7 @@ None of the following has been run against the real service. The code for each i
 
 *This is the report that shipped with the original GridGuard AssemblyAI project. It is kept for history. Its
 date was not recorded, it was not re-run as written, and it does not describe the Twilio fork. Its counts are
-superseded by the results above; the inherited tests it refers to are part of today's 336.*
+superseded by the results above; the inherited tests it refers to are part of today's 337.*
 
 Validated for the three-source/X-Decision/RAG release:
 
