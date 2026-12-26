@@ -52,7 +52,7 @@
     "live_calle": "disabled in this fork"
   },
   "validation": {
-    "date": "2026-12-25",
+    "date": "2026-12-26",
     "report": "VALIDATION.md",
     "environment": "Windows 11, Python 3.12.10, offline (API keys removed, outbound HTTP blocked)",
     "automated_tests_passed": 372,
@@ -62,10 +62,12 @@
     "live_twilio_call_verified": false,
     "live_groq_call_verified": false,
     "live_assemblyai_verified_in_this_fork": false,
-    "deployed": false,
+    "mock_relay_deployed_to_railway": true,
+    "mock_relay_deployed_on": "2026-12-26",
+    "deployed_with_live_twilio_or_groq": false,
     "docker_image_built_and_smoke_tested_locally": true,
     "docker_image_checked_on": "2026-12-25",
-    "railway_verified": false
+    "railway_live_call_path_verified": false
   },
   "excluded_from_repository": [
     "demo recording and screenshots from the original project (not cleared for publication)",
@@ -113,7 +115,8 @@
   ],
   "deployment": {
     "target": "Railway (Dockerfile build, one service, one volume)",
-    "status": "image built and smoke-tested locally with Docker (2026-12-25); not deployed to Railway",
-    "guide": "docs/RAILWAY.md"
+    "status": "relay deployed to Railway in mock mode only on 2026-12-26 (no Twilio or Groq credentials; cannot take calls); image also built and smoke-tested locally with Docker (2026-12-25)",
+    "guide": "docs/RAILWAY.md",
+    "first_deployment_record": "docs/RAILWAY_FIRST_DEPLOY.md"
   }
 }

@@ -274,4 +274,4 @@ def test_railway_guide_matches_the_files_and_names_only_real_variables():
     env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
     for name in set(re.findall(r"\b((?:GRIDGUARD|TWILIO)_[A-Z_]+|GROQ_API_KEY)\b(?!\.md)", guide)):
         assert name in env_example, f"docs/RAILWAY.md names {name}, which is not in .env.example"
-    assert "not been deployed" in " ".join(guide.split())  # status is stated, not implied
+    assert "mock mode" in " ".join(guide.split())  # the deployment status is stated, not implied

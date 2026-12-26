@@ -1,9 +1,9 @@
 # Deploying the relay to Railway
 
-**Status: the image has been built and smoke-tested locally with Docker (2026-12-25); the relay has not been deployed to Railway.** Nothing here has been run
-against Railway itself, and no real Twilio call has been made. Railway's behavior below comes from its documentation
-as read on 2026-12-25 (Railway changes its product often; re-check anything that matters). The decisions marked
-**Unverified** can only be settled by deploying.
+**Status: the relay was deployed to Railway in mock mode on 2026-12-26 (no Twilio and no Groq credentials, so it cannot take calls); the image was also built and smoke-tested locally with Docker on 2026-12-25.** No real Twilio call has been made, and live Twilio and Groq
+behavior remains unverified. What the mock-mode deployment settled is in
+[RAILWAY_FIRST_DEPLOY.md](RAILWAY_FIRST_DEPLOY.md) and under [Unknowns](#unknowns-status-after-the-mock-mode-deployment). Railway's behavior below comes from its documentation
+as read on 2026-12-25 (Railway changes its product often; re-check anything that matters).
 
 Only the **relay** goes to Railway. The dashboard stays on your own machine (see [Keeping the dashboard private](#keeping-the-dashboard-private)).
 General relay configuration is in [TWILIO_RELAY.md](TWILIO_RELAY.md).
@@ -184,16 +184,24 @@ These are my estimates, not Railway's numbers. Usage by anything else in the acc
 deployment) comes out of the same $5, so check the account's *Usage* page first. Twilio's number and per-minute charges are
 separate and are not covered here.
 
-## Unknowns to settle on the first deploy
+## Unknowns (status after the mock-mode deployment)
 
-- The image was built and run only with Docker Desktop on Windows (`linux/amd64`). Railway's own builder and runtime may
-  differ. (The Linux wheels for all 24 pinned packages exist: the local build compiled nothing.)
-- Whether Railway injects `PORT` (its healthcheck page says so) and the domain target port matches it.
-- Whether binding `0.0.0.0` is reachable from Railway's edge. Its docs give no bind-address guidance. If the healthcheck
-  cannot connect although the log shows the server listening, set `GRIDGUARD_RELAY_HOST` to `::`.
+Settled by the mock-mode deployment of 2026-12-26:
+
+- Railway's builder built the same Dockerfile (24 prebuilt wheels, nothing compiled), and the container started.
+- Railway injects `PORT` (it was 8080 in the log); the generated domain's target port was set to it.
+- Binding `0.0.0.0` is reachable from Railway's edge and from its healthcheck (`GET /health` returned 200); the `::` fallback
+  was not needed.
+- A volume mounted at `/data` at start-up and the relay created its records folder there.
+- Settings can be applied through the Railway API when the CLI's `environment edit` does nothing (see the first-deployment
+  guide), and the healthcheck can be set before the first deploy.
+
+Still unverified:
+
 - Whether Railway forwards `X-Twilio-Signature` unchanged (undocumented either way). The relay validates against
   `TWILIO_PUBLIC_BASE_URL`, not against forwarded headers, so it does not depend on `X-Forwarded-*`.
+- Whether the volume keeps records across a redeploy (no records existed in the first deployment).
 - Whether `${{RAILWAY_PUBLIC_DOMAIN}}` works inside a variable value (documented only for other variables).
-- The default of Serverless for a new service.
-- How Twilio retries if the first webhook after an outage returns `502`.
+- The default of Serverless for a new service (the first deployment set it to off explicitly).
+- WebSocket idle limits, and how Twilio retries if the first webhook after an outage returns `502`.
 - Railway's acceptable-use terms for telephony webhook receivers were not checked.

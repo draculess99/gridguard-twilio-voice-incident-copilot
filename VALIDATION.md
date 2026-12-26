@@ -1,18 +1,18 @@
 # Validation report — GridGuard Twilio Voice Incident Copilot 0.4.0 (prototype)
 
-**Report date: 2026-12-25.** This report covers this repository's Twilio fork. The earlier report for the
+**Report date: 2026-12-26.** This report covers this repository's Twilio fork. The earlier report for the
 original project (release 0.3.0) is kept at the end as history.
 
 ## Summary
 
 | | |
 |---|---|
-| Automated tests | **372 passed, 0 failed** (36 s) on 2026-12-25 |
+| Automated tests | **372 passed, 0 failed** (36 s) on 2026-12-26 |
 | Environment | Windows 11 Pro, Python 3.12.10, fully offline (see below) |
 | Live Twilio call verified | **No. No real Twilio call has ever been made.** |
 | Live Groq call verified | **No.** Groq is tested only against mocked HTTP. |
 | Live AssemblyAI call verified in this fork | **No.** |
-| Deployed to a host | **No.** |
+| Deployed to a host | **Mock mode only.** The relay runs on Railway (since 2026-12-26) with no Twilio or Groq credentials and cannot take calls. |
 
 "Passed" means the automated tests passed against this repository's own code, test doubles and mocked
 services. It does **not** mean the system works with real Twilio traffic. See
@@ -39,7 +39,7 @@ Additional results on the same date:
 - A headless Streamlit `AppTest` loaded the real `streamlit_app.py`: 10 tabs, no exception.
 - `GET /api/status` on the real Flask app returns the same eight keys as before with `application: "GridGuard AI"`;
   only the descriptive `stage` text changed.
-- Before each commit (2026-12-22 and 2026-12-25) the suite also passed on an export containing only the
+- Before each commit (2026-12-22, 2026-12-25 and 2026-12-26) the suite also passed on an export containing only the
   files to be committed (no `.venv`, no runtime data, none of the excluded files), so the commits do not depend on them.
 
 ## What the 372 tests cover
@@ -88,6 +88,16 @@ calls were replaced by dry-run and "live is disabled" tests.
   stages with fake credentials: no Twilio variables (healthcheck passes, live routes answer 503), fully configured (signed
   webhook and WebSocket, export, retrieval), and a restart on the same records folder (records survived). The same checks are
   in `tests/test_deployment_files.py`. The script is not part of the repository.
+- **Railway mock-mode deployment, 2026-12-26 (checked by hand, not part of the automated suite):** the relay was uploaded
+  as the 16 files of the Dockerfile's allow-list (each byte-identical to the commit) to a new Railway project with one service
+  and one 5 GB volume, with no Twilio and no Groq credentials. Railway built the Dockerfile (24 prebuilt wheels), the
+  deployment became active, and Railway's own healthcheck on `/health` returned 200. From outside, 17 of 17 checks passed:
+  `/health` 200; `/twilio/voice` and `/twilio/connect-action` answered 503, also with a forged signature; the live and
+  simulator WebSockets were refused (403); the export routes answered 401 without the token, with a wrong token and with the
+  token in the URL, and returned an empty list with it; no token appeared in any response or in the runtime log, and a
+  query string was logged as redacted. The dashboard's own retrieval code imported 0 records and read the relay's status
+  (offline mock, live off). Observed idle footprint: about 30 MB of memory and under 0.01 vCPU. **This did not exercise
+  Twilio or Groq.** Details: [docs/RAILWAY_FIRST_DEPLOY.md](docs/RAILWAY_FIRST_DEPLOY.md).
 - **Pattern scans for secrets and personal data** were run on the files before each commit. They are a safeguard,
   not a guarantee, and this project has not had a security audit.
 
@@ -105,9 +115,11 @@ None of the following has been run against the real service. The code for each i
 - Groq: that `openai/gpt-oss-20b` is available, accepts `reasoning_effort` with `max_completion_tokens`, and
   responds within the 4-second timeout.
 - A hosted deployment: WebSocket idle limits, forwarding of the `X-Twilio-Signature` header, persistence of the volume.
-- **Nothing has been deployed to Railway.** The Docker image was built and smoke-tested locally only. Railway's own behavior is
-  unverified: `PORT` injection, whether Railway's edge reaches the `0.0.0.0` bind, header forwarding, and the
-  `${{RAILWAY_PUBLIC_DOMAIN}}` reference. See [docs/RAILWAY.md](docs/RAILWAY.md).
+- **Railway beyond mock mode.** The relay was deployed to Railway in mock mode on 2026-12-26, which settled `PORT`
+  injection, the `0.0.0.0` bind and the healthcheck. Still unverified: that Railway forwards `X-Twilio-Signature`
+  unchanged, the `${{RAILWAY_PUBLIC_DOMAIN}}` reference, persistence of the volume across a redeploy, WebSocket idle limits,
+  and everything that needs a real call. See [docs/RAILWAY.md](docs/RAILWAY.md) and
+  [docs/RAILWAY_FIRST_DEPLOY.md](docs/RAILWAY_FIRST_DEPLOY.md).
 - Live AssemblyAI transcription, live EIA data, live Grok/xAI and Gemini calls, and PostgreSQL persistence.
 - Visual review of the dashboard in a browser, and behavior under load or real-call latency.
 

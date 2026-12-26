@@ -9,8 +9,9 @@ anything, verify who is calling, or trigger any action.
 It is built for [Twilio ConversationRelay](https://www.twilio.com/docs/voice/twiml/connect/conversationrelay).
 
 > **Status in one sentence:** the voice line, offline simulator, review dashboard and hosting
-> preparation all run and are tested offline, but **no real Twilio call has been made, nothing is
-> deployed, and the Twilio- and Groq-facing behavior has never been exercised against the real services.**
+> preparation all run and are tested offline, and the relay has been deployed to Railway in **mock mode only**
+> (no Twilio or Groq credentials, so it cannot take calls), but **no real Twilio call has been made and the
+> Twilio- and Groq-facing behavior has never been exercised against the real services.**
 
 This is a hackathon prototype and decision-support demo. It is not for real emergencies or for
 operating real grid infrastructure. Nothing in it dispatches crews, places calls, or controls equipment.
@@ -41,7 +42,7 @@ operating real grid infrastructure. Nothing in it dispatches crews, places calls
 | Token-gated read-only record export and the dashboard's verified pull | **Tested** with an in-process relay; **Unverified** across a real network host | [sync.py](backend/voice/sync.py), [test_voice_sync.py](tests/test_voice_sync.py) |
 | Groq wording provider (`openai/gpt-oss-20b`) with output guard and visible fallbacks | **Mock-tested** (HTTP mocked). The live model id and request parameters are **Unverified** | [providers.py](backend/voice/providers.py), [test_voice_wording.py](tests/test_voice_wording.py) |
 | A real phone call through Twilio, end to end | **Unverified** (never made) | |
-| Deployment on a host with a persistent volume | **Planned** (not done) | [docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md) |
+| Relay deployed on Railway with a persistent volume, in mock mode (no Twilio or Groq credentials, cannot take calls) | **Checked by hand** (2026-12-26). Volume persistence across a redeploy, header forwarding and anything live are **Unverified** | [docs/RAILWAY_FIRST_DEPLOY.md](docs/RAILWAY_FIRST_DEPLOY.md) |
 | Outbound calling, live CALL-E, grid actions, telemetry | Not built, by design (live CALL-E is disabled in this fork) | |
 
 ## Architecture
@@ -165,11 +166,11 @@ simulator, dashboard tab) and the inherited dashboard, forecasting, RAG, escalat
 mock-mode tests.
 
 **Not covered:** the real Twilio service, real speech recognition, the real Groq API, the real AssemblyAI API,
-any deployed host, load or latency under real calls, and visual review of the dashboard in a browser.
+real Twilio traffic reaching the deployed relay, load or latency under real calls, and visual review of the dashboard in a browser.
 
 ## Hosted relay and private dashboard
 
-The intended first live setup (all of it **Tested** locally, **not deployed**):
+The intended first live setup (**Tested** locally; the relay half has been deployed in mock mode only, see below):
 
 1. Host the relay (`python -m backend.voice.relay_server`) on a stable HTTPS host with WebSocket support, one
    instance, and a persistent volume for the records. Set `TWILIO_AUTH_TOKEN`, `TWILIO_PUBLIC_BASE_URL`,
@@ -179,15 +180,27 @@ The intended first live setup (all of it **Tested** locally, **not deployed**):
    **Twilio Voice → Live Twilio calls → Retrieve live records** in the dashboard. Decisions stay on your machine.
 
 Full configuration, the export routes, the Groq settings and a first-call checklist are in
-[docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md). A Railway deployment is **prepared but not deployed**: the
-[Dockerfile](Dockerfile), pinned [constraints](constraints-relay.txt) and step-by-step [docs/RAILWAY.md](docs/RAILWAY.md)
-exist. The Docker image was built and smoke-tested locally with Docker Desktop (**checked by hand**, 2026-12-25), but
-nothing has been built or run on Railway.
+[docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md).
+
+**The relay is deployed to Railway in mock mode only** (**checked by hand**, 2026-12-26): one service built from the
+[Dockerfile](Dockerfile) with the pinned [constraints](constraints-relay.txt), one persistent volume, a `/health` check and a
+public HTTPS domain (not published here). It was started with **no Twilio and no Groq credentials**, so every `/twilio`
+route answers 503 and its WebSocket is refused, the simulator route is not registered, and the offline mock wording is
+used: **it cannot take a call**. The dashboard stayed private on the author's machine; its retrieval code (run from a
+script, not through the dashboard screen) read the relay's status and the (empty) record list over the token-gated export.
+
+- **What this showed:** Railway builds the image and starts it, injects `PORT`, reaches the `0.0.0.0` bind, passes the
+  healthcheck, and serves the expected 401 and 503 answers and WebSocket refusals; the access log redacts query strings.
+- **What it did not show (still Unverified):** that Twilio's `X-Twilio-Signature` header arrives unchanged, that the volume
+  keeps records across a redeploy (there were none), WebSocket idle limits, any real call, and any live Groq request.
+
+The steps and results are in [docs/RAILWAY_FIRST_DEPLOY.md](docs/RAILWAY_FIRST_DEPLOY.md); the general guide is
+[docs/RAILWAY.md](docs/RAILWAY.md). The Docker image was also built and smoke-tested locally on 2026-12-25.
 
 ## Remaining work for a live Twilio call
 
 **Decisions and inputs needed from the project owner**
-- [ ] Choose a host (WebSocket support, TLS, one instance, persistent volume, environment secrets).
+- [x] Host chosen: Railway (WebSocket support, TLS, one instance, persistent volume, environment secrets); the mock-mode relay is deployed (2026-12-26).
 - [ ] Read the hackathon rules (they have not been read) to confirm the AI-usage requirement and the rules on prior work.
 - [ ] Confirm the copyright holder name, the AI-assistance disclosure, and any attribution the hackathon requires for
       pre-existing work (see "Origin, license and attribution").
@@ -260,10 +273,14 @@ requirements.txt      full project            requirements-relay.txt   hosted re
   Claude Code (see the commit trailers).
 - **Third-party software:** dependencies keep their own licenses (mostly MIT, BSD and Apache-2.0; `waitress` is ZPL;
   `psycopg` is LGPL-3.0 and is installed as a dependency, not bundled).
+- **CALL-E:** no CALL-E code, SDK, API key or documentation is included, and live CALL-E calling was removed from this
+  fork. The dry-run escalation scenario labels (for example "Authorized, reviewed, approve") were written by the author in
+  their own earlier MIT-licensed repository,
+  [gridguard-voice-escalation-agent](https://github.com/draculess99/gridguard-voice-escalation-agent).
 - **Data:** no third-party dataset is redistributed. Kaggle data must be downloaded under its own terms, and EIA
   access needs your own key. The default data is synthetic.
 - **Trademarks:** Twilio, ConversationRelay, Groq, AssemblyAI, Google Gemini, xAI and CALL-E are names of their
   respective owners. This project is not affiliated with or endorsed by them.
 - **Project documents:** [CHANGELOG.md](CHANGELOG.md), [VALIDATION.md](VALIDATION.md) and
-  [manifest.json](manifest.json) were brought up to date for the Twilio fork (most recently on 2026-12-25). Entries for
+  [manifest.json](manifest.json) were brought up to date for the Twilio fork (most recently on 2026-12-26). Entries for
   releases 0.1.0 to 0.3.0 (and the 0.3.0 validation report) describe the original project and are kept as history.

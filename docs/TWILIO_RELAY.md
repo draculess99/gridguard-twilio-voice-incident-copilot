@@ -162,7 +162,8 @@ These are not covered by official documentation, or cannot be tested offline:
 5. Groq: that `openai/gpt-oss-20b` is served for this account, that it accepts `reasoning_effort` together with
    `max_completion_tokens`, and typical latency against the 4 s timeout. Tested only against mocked HTTP.
 6. The host: WebSocket idle timeouts, whether the volume persists across redeploys, and that the platform
-   forwards the `X-Twilio-Signature` header unchanged.
+   forwards the `X-Twilio-Signature` header unchanged. (A mock-mode relay has been deployed to Railway, which settled only
+   `PORT`, the bind address and the healthcheck; see [RAILWAY_FIRST_DEPLOY.md](RAILWAY_FIRST_DEPLOY.md).)
 7. Twilio account requirements for ConversationRelay (enablement, trial limits, geo permissions) and current pricing.
 
 ## Before the first live call (checklist for the person doing it)

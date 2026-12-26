@@ -4,7 +4,8 @@ from datetime import datetime, timezone
 from typing import Dict, Optional
 
 
-# Dry-run outcome scenarios adapted from the frozen Call-E repo's test matrix.
+# Dry-run outcome scenarios adapted from the author's own earlier MIT-licensed repository, draculess99/gridguard-voice-escalation-agent
+# (tests/test_dry_run_branches.py). No CALL-E code or SDK is used here.
 # Includes normal outcomes and a simulated Call-E execution failure.
 DRY_RUN_SCENARIOS = [
     "Authorized, reviewed, approve",

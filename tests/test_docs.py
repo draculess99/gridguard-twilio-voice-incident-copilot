@@ -74,9 +74,13 @@ def test_manifest_keeps_the_compatible_name_and_never_claims_live_verification()
     assert manifest["name"] == "GridGuard AI"  # kept for the dashboard title and the /api/status payload
     assert "Twilio Voice Incident Copilot" in manifest["title"]
     validation = manifest["validation"]
-    for key in ("live_twilio_call_verified", "live_groq_call_verified", "live_assemblyai_verified_in_this_fork", "deployed",
-                "railway_verified"):
+    for key in ("live_twilio_call_verified", "live_groq_call_verified", "live_assemblyai_verified_in_this_fork",
+                "deployed_with_live_twilio_or_groq", "railway_live_call_path_verified"):
         assert validation[key] is False, f"{key} must stay false until it has actually been verified"
+    # The relay really is deployed on Railway, in mock mode only; the manifest says exactly that and no more.
+    assert validation["mock_relay_deployed_to_railway"] is True and validation["mock_relay_deployed_on"] == "2026-12-26"
+    status = " ".join(manifest["deployment"]["status"].split())
+    assert "mock mode only" in status and "no Twilio or Groq credentials" in status and "cannot take calls" in status
     assert validation["automated_tests_failed"] == 0 and manifest["voice_line"]["outbound_calling"] is False
     assert validation["docker_image_built_and_smoke_tested_locally"] is True  # a local fact, recorded as such
 
@@ -95,4 +99,15 @@ def test_test_counts_and_dates_agree_across_documents():
     for name, text in {**texts, "docs/RAILWAY.md": (ROOT / "docs" / "RAILWAY.md").read_text(encoding="utf-8")}.items():
         flat = " ".join(text.split())
         assert "smoke-tested locally" in flat or "smoke test" in flat, f"{name} does not record the local Docker smoke test"
-    assert "has not been deployed to Railway" in " ".join((ROOT / "docs" / "RAILWAY.md").read_text(encoding="utf-8").split())
+    guide = " ".join((ROOT / "docs" / "RAILWAY.md").read_text(encoding="utf-8").split())
+    assert "deployed to Railway in mock mode" in guide and "cannot take calls" in guide
+    # No document may still describe the relay as undeployed now that the mock-mode relay exists.
+    stale = ("nothing is deployed", "not deployed", "not been deployed", "Nothing has been deployed", "prepared but not deployed")
+    for name in ("README.md", "VALIDATION.md", "CHANGELOG.md", "docs/RAILWAY.md", "docs/TWILIO_RELAY.md", "manifest.json"):
+        flat = " ".join((ROOT / name).read_text(encoding="utf-8").split())
+        for phrase in stale:
+            assert phrase.lower() not in flat.lower(), f"{name} still says {phrase!r}"
+    # The live paths stay unverified in the public README, in plain words.
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert "mock mode only" in readme and "no real twilio call has been made" in readme.lower()
+    assert "never been exercised against the real services" in readme
