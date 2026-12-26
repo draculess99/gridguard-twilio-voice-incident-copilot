@@ -284,5 +284,3 @@ requirements.txt      full project            requirements-relay.txt   hosted re
 - **Project documents:** [CHANGELOG.md](CHANGELOG.md), [VALIDATION.md](VALIDATION.md) and
   [manifest.json](manifest.json) were brought up to date for the Twilio fork (most recently on 2026-12-26). Entries for
   releases 0.1.0 to 0.3.0 (and the 0.3.0 validation report) describe the original project and are kept as history.
-#   g r i d g u a r d - t w i l i o - v o i c e - i n c i d e n t - c o p i l o t  
- 
