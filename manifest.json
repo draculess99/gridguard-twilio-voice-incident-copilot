@@ -55,14 +55,17 @@
     "date": "2026-12-25",
     "report": "VALIDATION.md",
     "environment": "Windows 11, Python 3.12.10, offline (API keys removed, outbound HTTP blocked)",
-    "automated_tests_passed": 350,
+    "automated_tests_passed": 372,
     "automated_tests_failed": 0,
     "streamlit_tabs": 10,
-    "source_compilation": "passed (70 Python files)",
+    "source_compilation": "passed (72 Python files)",
     "live_twilio_call_verified": false,
     "live_groq_call_verified": false,
     "live_assemblyai_verified_in_this_fork": false,
-    "deployed": false
+    "deployed": false,
+    "docker_image_built_and_smoke_tested_locally": true,
+    "docker_image_checked_on": "2026-12-25",
+    "railway_verified": false
   },
   "excluded_from_repository": [
     "demo recording and screenshots from the original project (not cleared for publication)",
@@ -105,11 +108,12 @@
     "Dockerfile",
     "constraints-relay.txt",
     "docs/RAILWAY.md",
-    "tests/test_deployment_files.py"
+    "tests/test_deployment_files.py",
+    "tests/test_incident_durability.py"
   ],
   "deployment": {
     "target": "Railway (Dockerfile build, one service, one volume)",
-    "status": "prepared and rehearsed locally; not deployed",
+    "status": "image built and smoke-tested locally with Docker (2026-12-25); not deployed to Railway",
     "guide": "docs/RAILWAY.md"
   }
 }

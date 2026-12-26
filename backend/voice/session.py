@@ -28,7 +28,17 @@ from backend.voice.incident_draft import (
     verbatim_value,
 )
 from backend.voice.providers import OFFLINE_EXPLANATION, ComposeRequest, ConversationalProvider, compose
-from backend.voice.records import VoiceRecordStore, append_version, latest_version, new_incident_record, utcnow
+from backend.voice.records import (
+    REASON_CALL_ENDED,
+    REASON_CONFIRMED,
+    REASON_READBACK,
+    RecordError,
+    VoiceRecordStore,
+    append_version,
+    latest_version,
+    new_incident_record,
+    utcnow,
+)
 
 log = logging.getLogger("gridguard.session")
 
@@ -264,7 +274,7 @@ class VoiceIncidentSession:
         if reply is R.Reply.AFFIRM:
             if not self.readback_heard:
                 return self._readback_utterances("I want to be sure you heard every detail.")
-            append_version(self.record, self.draft.snapshot(), caller_confirmed=True, reason="caller_confirmed")
+            append_version(self.record, self.draft.snapshot(), caller_confirmed=True, reason=REASON_CONFIRMED)
             self.state, self.post_unclear = State.POST_CONFIRM, 0
             spoken_ref = " ".join(self.reference)
             return [Utterance(
@@ -345,9 +355,27 @@ class VoiceIncidentSession:
         self.state, self.unclear_count = State.CONFIRMING, 0
         self.readback_heard = True
         self.last_readback_text = self.draft.readback()
+        self._record_readback_version()
         interruptible = self.readback_interruptions < self.UNINTERRUPTIBLE_AFTER
         utterances = [Utterance(prefix, "update_ack")] if prefix else []
         return utterances + [Utterance(self.last_readback_text, "readback", interruptible=interruptible)]
+
+    def _record_readback_version(self) -> None:
+        """Persist what is about to be read back, labelled unconfirmed, so a kill cannot lose it.
+
+        The version is written to disk by the per-turn save, before the relay streams any speech. It says
+        nothing about the caller's answer: ``caller_confirmed`` stays False until the caller affirms a
+        complete read-back, which appends a separate version. Content already recorded (confirmed or not)
+        is never re-recorded as unconfirmed, so a repeated read-back cannot demote a confirmed version.
+        """
+        snapshot = self.draft.snapshot()
+        latest = latest_version(self.record)
+        if latest is not None and latest["content_hash"] == details_hash(snapshot):
+            return
+        try:
+            append_version(self.record, snapshot, caller_confirmed=False, reason=REASON_READBACK)
+        except RecordError:  # never break a live call over bookkeeping; the final save still records the draft
+            log.exception("Could not record the read-back version for %s", self.reference)
 
     def _facts(self, missing: str | None = None) -> dict[str, str]:
         return {
@@ -383,7 +411,7 @@ class VoiceIncidentSession:
     def _finalize(self, reason: str) -> None:
         latest = latest_version(self.record)
         if not self.draft.is_empty() and (latest is None or latest["content_hash"] != details_hash(self.draft.snapshot())):
-            append_version(self.record, self.draft.snapshot(), caller_confirmed=False, reason="call_ended_unconfirmed")
+            append_version(self.record, self.draft.snapshot(), caller_confirmed=False, reason=REASON_CALL_ENDED)
         latest = latest_version(self.record)
         if latest is None:
             self.record["status"] = "ended_no_details"

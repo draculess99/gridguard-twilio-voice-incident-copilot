@@ -60,7 +60,7 @@ def test_gate_locked_until_reviewed_decided_and_named(records_dir):
     _submit(at).click().run()
     assert not at.exception
     decisions = store.list_decisions("simulator", record["incident_id"])
-    assert [(d["decision"], d["reviewed_version"], d["reviewer"]) for d in decisions] == [("approve", 1, "Dana")]
+    assert [(d["decision"], d["reviewed_version"], d["reviewer"]) for d in decisions] == [("approve", 2, "Dana")]  # v1 was the unconfirmed read-back
     assert any("Approved by a human reviewer" in s.value for s in at.success)
 
 
@@ -281,3 +281,62 @@ def test_offline_mock_calls_show_no_fallback_warning(records_dir):
     at = _run()
     assert not [w for w in at.warning if "fixed text" in w.value]
     assert any("offline mock, no model" in c.value for e in at.expander for c in e.caption)
+
+
+# ---------------------------------------------------------------- unfinished and cut-off calls
+
+def _age_record(root, record, hours):
+    """Rewrite the saved file as if its last save was ``hours`` ago (a call whose relay was killed long ago)."""
+    import json
+    from datetime import datetime, timedelta, timezone
+
+    path = root / record["origin"] / "incidents" / f"{record['incident_id']}.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["updated_at"] = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat().replace("+00:00", "Z")
+    VoiceRecordStore._write_atomic(path, data)
+
+
+def test_unfinished_call_shows_its_unconfirmed_readback_with_hold_or_reject_only(records_dir):
+    session, store = new_session(records_dir)
+    say(session, FULL_REPORT)  # read back, nothing else: no confirmation, no hang-up
+    record = store.load_incident("simulator", session.record["incident_id"])
+    at = _run()
+    assert at.radio(key=f"tv_decision_{_gate_key(record)}").options == ["Hold", "Reject"]
+    assert any("Approve is unavailable" in i.value for i in at.info)
+    assert any("may still be in progress" in i.value for i in at.info)
+    assert not any("cut off" in w.value for w in at.warning)
+    versions = at.dataframe[0].value
+    assert list(versions["Caller confirmed"]) == ["No"]
+    assert list(versions["Reason"]) == ["Read back to the caller; not yet confirmed"]  # a label, not the raw code
+
+
+def test_call_with_no_end_recorded_is_flagged_as_cut_off_and_still_cannot_be_approved(records_dir):
+    session, store = new_session(records_dir)
+    say(session, FULL_REPORT)
+    record = store.load_incident("simulator", session.record["incident_id"])
+    _age_record(records_dir, record, hours=3)  # the relay died hours ago; nothing ever recorded the end
+    at = _run()
+    assert any("probably cut off" in w.value for w in at.warning)
+    assert any("may not have confirmed" in w.value for w in at.warning)  # never presented as verified
+    assert at.radio(key=f"tv_decision_{_gate_key(record)}").options == ["Hold", "Reject"]
+
+
+def test_call_killed_before_anything_was_read_back_still_shows_its_transcript(records_dir):
+    session, store = new_session(records_dir)
+    say(session, "There is a loud humming noise out here")  # asks for the location; no details yet
+    at = _run()
+    assert any("No details had been read back" in i.value for i in at.info)
+    assert not [r for r in at.radio if r.key and r.key.startswith("tv_decision_")]  # nothing to decide on
+    transcript = next(e for e in at.expander if e.label == "Call transcript")
+    assert any("loud humming noise" in m.value for m in transcript.markdown)
+
+
+def test_finished_call_shows_no_in_progress_or_cut_off_note(records_dir):
+    session, store = new_session(records_dir)
+    say(session, FULL_REPORT)
+    say(session, "yes")
+    session.finish("disconnected")
+    at = _run()
+    assert not any("may still be in progress" in i.value for i in at.info)
+    assert not any("cut off" in w.value for w in at.warning)
+    assert list(at.dataframe[0].value["Caller confirmed"]) == ["No", "Yes"]

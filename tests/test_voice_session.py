@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from backend.voice.records import AUTHORITY_UNCONFIRMED, allowed_decisions
+from backend.voice.records import AUTHORITY_UNCONFIRMED, REASON_CONFIRMED, REASON_READBACK, allowed_decisions
 from backend.voice.session import AUTHORITY_NOTICE, ACTION_NOTICE, State, WHICH_FIELD
 from tests.voice_helpers import FULL_REPORT, kinds, new_session, say
 
@@ -21,8 +21,12 @@ def test_complete_report_confirm_and_hang_up(tmp_path):
 
     record = _record(session)
     assert record["status"] == "completed"
-    assert len(record["versions"]) == 1
-    version = record["versions"][0]
+    # The details were read back (saved as an unconfirmed version), then the caller confirmed (a separate version).
+    versions = record["versions"]
+    assert [v["reason"] for v in versions] == [REASON_READBACK, REASON_CONFIRMED]
+    assert [v["caller_confirmed"] for v in versions] == [False, True]
+    assert versions[0]["content_hash"] == versions[1]["content_hash"]  # same details; only the caller's answer differs
+    version = versions[-1]
     assert version["caller_confirmed"] is True and version["complete"] is True
     assert version["details"]["location"] == "Substation Alpha"
     assert version["details"]["severity"] == "Critical"
@@ -66,7 +70,8 @@ def test_negated_or_unclear_replies_never_confirm(tmp_path, reply):
     session, _ = new_session(tmp_path)
     say(session, FULL_REPORT)
     session.handle_prompt(reply)
-    assert session.record["versions"] == []
+    # Only the unconfirmed read-back is on record; nothing the caller said counts as confirmation.
+    assert [(v["reason"], v["caller_confirmed"]) for v in session.record["versions"]] == [(REASON_READBACK, False)]
     assert session.state is not State.POST_CONFIRM
 
 
@@ -76,7 +81,10 @@ def test_correction_at_readback_updates_details_before_confirmation(tmp_path):
     reply = say(session, "No, the location is wrong. It's Feeder 12.")
     assert reply.startswith("Updated the location.") and "Location: Feeder 12." in reply
     say(session, "Yes")
-    assert _record(session)["versions"][0]["details"]["location"] == "Feeder 12"
+    versions = _record(session)["versions"]
+    # read back as reported -> read back again after the correction -> confirmed
+    assert [v["details"]["location"] for v in versions] == ["Substation Alpha", "Feeder 12", "Feeder 12"]
+    assert [v["caller_confirmed"] for v in versions] == [False, False, True]
 
 
 def test_which_field_correction_flow(tmp_path):
@@ -93,16 +101,21 @@ def test_correction_after_confirmation_creates_new_version(tmp_path):
     session, _ = new_session(tmp_path)
     say(session, FULL_REPORT)
     say(session, "Yes")
-    v1 = _record(session)["versions"][0]
+    before = _record(session)["versions"]
+    confirmed = before[-1]
+    assert [v["caller_confirmed"] for v in before] == [False, True]
     reply = say(session, "Actually the severity is high")
     assert "Severity: High." in reply
-    assert len(_record(session)["versions"]) == 1  # not re-confirmed yet
+    during = _record(session)["versions"]
+    # The correction is saved immediately, unconfirmed, and is now the latest version: the earlier confirmed
+    # version no longer is, so it is no longer approvable until the caller confirms the new read-back.
+    assert len(during) == 3 and during[-1]["caller_confirmed"] is False and during[-1]["details"]["severity"] == "High"
     say(session, "Yes")
     versions = _record(session)["versions"]
-    assert [v["version"] for v in versions] == [1, 2]
-    assert versions[0] == v1  # earlier version is immutable
-    assert versions[1]["details"]["severity"] == "High"
-    assert versions[1]["content_hash"] != v1["content_hash"]
+    assert [v["version"] for v in versions] == [1, 2, 3, 4]
+    assert versions[:2] == before  # earlier versions are immutable
+    assert versions[-1]["details"]["severity"] == "High" and versions[-1]["caller_confirmed"] is True
+    assert versions[-1]["content_hash"] != confirmed["content_hash"]
 
 
 def test_missing_information_requested_and_uncertainty_recorded(tmp_path):
@@ -149,7 +162,8 @@ def test_interrupted_readback_requires_full_hearing_before_yes(tmp_path):
     say(session, FULL_REPORT)
     session.handle_interrupt("Here is what I recorded. Location:", 900)
     reply = session.handle_prompt("Yes")
-    assert session.record["versions"] == []
+    # The interrupted read-back is saved as unconfirmed, and a "yes" to a read-back not fully heard confirms nothing.
+    assert [(v["reason"], v["caller_confirmed"]) for v in session.record["versions"]] == [(REASON_READBACK, False)]
     assert reply.utterances[0].text == "I want to be sure you heard every detail."
     assert reply.utterances[-1].interruptible is True
     session.handle_interrupt("Here is what", 300)
@@ -157,7 +171,8 @@ def test_interrupted_readback_requires_full_hearing_before_yes(tmp_path):
     assert reply.utterances[-1].kind == "readback"
     assert reply.utterances[-1].interruptible is False  # played in full after repeated interruptions
     session.handle_prompt("yes")
-    assert session.record["versions"][0]["caller_confirmed"] is True
+    assert session.record["versions"][-1]["caller_confirmed"] is True
+    assert [v["caller_confirmed"] for v in session.record["versions"]] == [False, True]  # repeats never added versions
     turns = _record(session)["conversation"]["turns"]
     assert any(t.get("interrupted") and t.get("heard_before_interrupt") == "Here is what" for t in turns)
 
@@ -167,7 +182,7 @@ def test_fully_heard_readback_can_be_confirmed_after_interrupt(tmp_path):
     say(session, FULL_REPORT)
     session.handle_interrupt(session.last_readback_text, 6000)
     say(session, "yes")
-    assert session.record["versions"][0]["caller_confirmed"] is True
+    assert session.record["versions"][-1]["caller_confirmed"] is True
 
 
 def test_sessions_are_isolated(tmp_path):
@@ -180,10 +195,10 @@ def test_sessions_are_isolated(tmp_path):
     say(a, "yes")
     ra, rb = _record(a), _record(b)
     assert ra["incident_id"] != rb["incident_id"]
-    assert ra["versions"][0]["details"]["location"] == "Substation Alpha"
-    assert ra["versions"][0]["details"]["severity"] == "High"
-    assert rb["versions"][0]["details"]["location"] == "North Grid"
-    assert rb["versions"][0]["details"]["severity"] == "Low"
+    assert ra["versions"][-1]["details"]["location"] == "Substation Alpha"
+    assert ra["versions"][-1]["details"]["severity"] == "High"
+    assert rb["versions"][-1]["details"]["location"] == "North Grid"
+    assert rb["versions"][-1]["details"]["severity"] == "Low"
     assert len(store.list_incidents("simulator")) == 2
 
 

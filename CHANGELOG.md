@@ -5,7 +5,7 @@
 This fork adds an inbound Twilio ConversationRelay incident line to GridGuard. Work began around 2026-12-04 (approximate), when
 the project was copied from the original, and finished in two milestones (around 2026-12-09 and 2026-12-20); it was
 documented on 2026-12-22 and last updated on 2026-12-25. **No real Twilio call has been made.** Everything below is
-tested offline (350 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.md)) unless it is listed under
+tested offline (372 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.md)) unless it is listed under
 "Not verified". The project name "GridGuard AI" is kept in the dashboard, the API and `manifest.json` for compatibility.
 
 ### Added
@@ -36,12 +36,20 @@ tested offline (350 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.
   `/admin/incidents/<id>` routes (absent unless `GRIDGUARD_EXPORT_TOKEN` is set), and a dashboard panel that pulls
   live records, verifies them (recomputed content hashes, live origin, masked caller, no history rewrite) and keeps
   reviewer decisions on the local machine.
+- **Durable in-progress incidents:** whenever details are read back to the caller they are first saved as a version
+  labelled `read_back_unconfirmed` (`caller_confirmed: false`), so an abruptly killed relay no longer loses them. The dashboard
+  shows friendly labels for why each version exists, says whether a call may still be running or was probably cut off, and
+  shows the transcript even for a call that never reached a read-back.
+- **Docker image built and smoke-tested locally** (checked by hand, 2026-12-25): built from the committed files, the image
+  holds exactly the 15 relay files, passed a strict no-network smoke test with fake credentials, kept records on a volume
+  across a container replacement, and stopped cleanly on SIGTERM. After the durability change it was rebuilt and a container
+  killed mid-call with SIGKILL left the call recoverable as an unconfirmed version. Nothing was run on Railway.
 - **Railway deployment preparation (not deployed):** a relay-only `Dockerfile` (no dashboard in the image), pinned
   `constraints-relay.txt`, `.railwayignore` and `.dockerignore` allow-lists so the recording, screenshots and scratch files
   cannot be uploaded, and `docs/RAILWAY.md` (variables, volume path, steps, simulator and dashboard safeguards, costs).
 - **Documentation:** a rewritten README, `docs/TWILIO_RELAY.md` (configuration, hosting, retrieval, Groq settings,
   first-call checklist), and tests that keep documentation links valid.
-- **Tests:** the suite grew from 73 tests (measured in the initial audit, before any Twilio work) to 350.
+- **Tests:** the suite grew from 73 tests (measured in the initial audit, before any Twilio work) to 372.
 
 ### Changed
 
@@ -57,6 +65,8 @@ tested offline (350 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.
 - `/api/status` reports a new `stage` description for this release ("0.4.0 prototype: ..."). Its keys and
   `application: "GridGuard AI"` are unchanged, and a test now guards that contract.
 - `manifest.json` lists a short set of key files (`key_files`) instead of every file, and no longer lists missing files.
+- Version numbering: a read-back now adds an unconfirmed version before the confirmed one, so a confirmed call has at least
+  two versions and an approval binds to the confirmed one. The unconfirmed version can only be held or rejected.
 - `.gitignore` now also excludes `.env.*` (except `.env.example`), key files, Twilio runtime records and the archive.
 - Runtime records from the original project were moved to `data/archive/` (not committed) so that `data/runtime/`
   holds only Twilio-era records.
@@ -69,12 +79,14 @@ tested offline (350 tests passing on 2026-12-25, see [VALIDATION.md](VALIDATION.
 - Action requests such as "approve sending crews" and claims such as "it's already been approved" were not detected.
 - A reasoning model returning a null reply was spoken as the word "None".
 - An export token placed in a URL by a client was written to the access log; query strings are now redacted.
+- An abruptly killed relay could lose the details already read back to the caller (they became a version only on confirmation
+  or a clean hang-up); they are now saved as an unconfirmed version at read-back.
 
 ### Not verified
 
 No real Twilio call; the exact URL Twilio signs for the WebSocket handshake; behavior of queued tokens after an
 interrupt; the `<Connect action>` callback fields; real speech recognition; the live Groq model and request options;
-any hosted deployment, including the Docker image build and Railway's behavior (the deployment files were only rehearsed locally). See [VALIDATION.md](VALIDATION.md) and [docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md).
+any hosted deployment: Railway's own behavior is unverified (the Docker image was built and smoke-tested locally only). See [VALIDATION.md](VALIDATION.md) and [docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md).
 
 ### Not included in this repository
 

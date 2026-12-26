@@ -73,8 +73,10 @@ def test_invalid_ids_are_rejected(tmp_path, bad_id):
 def test_decision_binds_to_exact_version(tmp_path):
     _, store, record = _confirmed_incident(tmp_path)
     decision = _decide(store, record)
-    assert decision["reviewed_version"] == 1
-    assert decision["reviewed_content_hash"] == record["versions"][0]["content_hash"]
+    # v1 is the unconfirmed read-back; v2 is the version the caller confirmed. The decision binds to v2.
+    assert [v["caller_confirmed"] for v in record["versions"]] == [False, True]
+    assert decision["reviewed_version"] == 2
+    assert decision["reviewed_content_hash"] == record["versions"][-1]["content_hash"]
     assert decision["dry_run"] is True and decision["executed_actions"] == []
     uuid.UUID(decision["decision_id"])
     state = approval_state(record, store.list_decisions("simulator", record["incident_id"]))
@@ -86,27 +88,28 @@ def test_stale_review_is_rejected(tmp_path):
     with pytest.raises(StaleReviewError):
         _decide(store, record, content_hash="0" * 64)
     with pytest.raises(StaleReviewError):
-        _decide(store, record, version=2)
+        _decide(store, record, version=record["versions"][-1]["version"] + 1)
     assert store.list_decisions("simulator", record["incident_id"]) == []
 
 
 def test_correction_invalidates_previous_approval(tmp_path):
     session, store, record = _confirmed_incident(tmp_path)
-    old = record["versions"][0]
+    old = record["versions"][-1]
     _decide(store, record, "approve")
     # The caller corrects the details after the dashboard approval.
     say(session, "Actually the location is Feeder 12")
     say(session, "yes")
     record = store.load_incident("simulator", record["incident_id"])
-    assert record["versions"][-1]["version"] == 2
+    # read-back (3) then confirmation (4) of the corrected location
+    assert [v["version"] for v in record["versions"]] == [1, 2, 3, 4]
     state = approval_state(record, store.list_decisions("simulator", record["incident_id"]))
     assert state["status"] == "re_review_required"
     assert state["effective"] is None and len(state["superseded"]) == 1
     with pytest.raises(StaleReviewError):  # the old approval cannot be re-submitted for v1
-        _decide(store, record, "approve", version=1, content_hash=old["content_hash"])
+        _decide(store, record, "approve", version=old["version"], content_hash=old["content_hash"])
     _decide(store, record, "hold")
     state = approval_state(record, store.list_decisions("simulator", record["incident_id"]))
-    assert state["status"] == "on_hold" and state["current_version"] == 2
+    assert state["status"] == "on_hold" and state["current_version"] == 4
 
 
 def test_approve_requires_complete_caller_confirmed_version(tmp_path):

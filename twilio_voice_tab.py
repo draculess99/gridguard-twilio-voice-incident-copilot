@@ -16,11 +16,13 @@ import streamlit as st
 from backend.voice.incident_draft import FIELD_LABELS, REQUIRED_FIELDS
 from backend.voice.records import (
     ORIGINS,
+    REASON_LABELS,
     StaleReviewError,
     RecordError,
     VoiceRecordStore,
     allowed_decisions,
     approval_state,
+    call_progress_note,
     wording_summary,
 )
 from backend.voice.sync import RELAY_TOKEN_ENV, RELAY_URL_ENV, SyncConfig, SyncError, sync_live_records
@@ -54,7 +56,7 @@ def _render_versions(record: dict, state: dict) -> None:
             "Equipment": details["affected_asset"],
             "Caller confirmed": "Yes" if version["caller_confirmed"] else "No",
             "Complete": "Yes" if version["complete"] else "No",
-            "Reason": version["reason"],
+            "Reason": REASON_LABELS.get(version["reason"], version["reason"]),
             "Hash": version["content_hash"][:12],
             "Current": "◀ current" if version["version"] == state["current_version"] else "",
         })
@@ -160,6 +162,23 @@ def _fallback_note(turn: dict) -> str:
     return f" *(fixed text spoken instead of the model: {html.escape(reasons)})*"
 
 
+def _render_transcript(record: dict, wording: dict) -> None:
+    with st.expander("Call transcript"):
+        for turn in record["conversation"]["turns"]:
+            if turn["speaker"] == "event":
+                st.caption(f"[{turn['kind']}]")
+                continue
+            suffix = " *(interrupted by caller)*" if turn.get("interrupted") else ""
+            who = "Caller" if turn["speaker"] == "caller" else "Agent"
+            st.markdown(f"**{who}:** {html.escape(turn['text'])}{suffix}{_fallback_note(turn)}")
+        if wording["is_mock"]:
+            st.caption(f"Wording provider: {wording['provider']} (offline mock, no model)")
+        else:
+            st.caption(f"Wording provider: {wording['provider']} · model: {wording['model'] or 'unknown'} · "
+                       f"model-worded replies: {wording['model_turns']} · fixed-text fallbacks: "
+                       f"{wording['fallback_turns']}")
+
+
 def render_twilio_voice_tab(store: VoiceRecordStore | None = None) -> None:
     store = store or VoiceRecordStore()
     with st.container(key="tv_root"):
@@ -205,6 +224,9 @@ def render_twilio_voice_tab(store: VoiceRecordStore | None = None) -> None:
             st.warning(f"{wording['fallback_turns']} agent reply(ies) on this call used fixed text because the AI "
                        f"model's wording was rejected by the safety guard or failed ({reasons}). "
                        "The recorded incident details are unaffected.")
+        progress = call_progress_note(record)
+        if progress:
+            (st.warning if progress["kind"] == "cut_off" else st.info)(progress["text"])
         if state["superseded"]:
             st.warning(f"{len(state['superseded'])} earlier decision(s) applied to an older version and no longer "
                        "apply. Review the current version.")
@@ -219,7 +241,9 @@ def render_twilio_voice_tab(store: VoiceRecordStore | None = None) -> None:
         )
 
         if not record["versions"]:
-            st.info("The call has not produced reviewable details yet.")
+            st.info("No details had been read back to the caller yet, so there is nothing to review. "
+                    "The transcript below is all that was saved.")
+            _render_transcript(record, wording)
             return
 
         latest = record["versions"][-1]
@@ -237,17 +261,4 @@ def render_twilio_voice_tab(store: VoiceRecordStore | None = None) -> None:
         _render_gate(store, record)
         _render_decisions(state)
 
-        with st.expander("Call transcript"):
-            for turn in record["conversation"]["turns"]:
-                if turn["speaker"] == "event":
-                    st.caption(f"[{turn['kind']}]")
-                    continue
-                suffix = " *(interrupted by caller)*" if turn.get("interrupted") else ""
-                who = "Caller" if turn["speaker"] == "caller" else "Agent"
-                st.markdown(f"**{who}:** {html.escape(turn['text'])}{suffix}{_fallback_note(turn)}")
-            if wording["is_mock"]:
-                st.caption(f"Wording provider: {wording['provider']} (offline mock, no model)")
-            else:
-                st.caption(f"Wording provider: {wording['provider']} · model: {wording['model'] or 'unknown'} · "
-                           f"model-worded replies: {wording['model_turns']} · fixed-text fallbacks: "
-                           f"{wording['fallback_turns']}")
+        _render_transcript(record, wording)

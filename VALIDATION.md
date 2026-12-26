@@ -7,7 +7,7 @@ original project (release 0.3.0) is kept at the end as history.
 
 | | |
 |---|---|
-| Automated tests | **350 passed, 0 failed** (36 s) on 2026-12-25 |
+| Automated tests | **372 passed, 0 failed** (36 s) on 2026-12-25 |
 | Environment | Windows 11 Pro, Python 3.12.10, fully offline (see below) |
 | Live Twilio call verified | **No. No real Twilio call has ever been made.** |
 | Live Groq call verified | **No.** Groq is tested only against mocked HTTP. |
@@ -32,8 +32,9 @@ twilio 9.14.0, requests 2.34.2, xgboost 3.4.1, pandas 2.3.3. Python 3.12.10 is t
 
 Additional results on the same date:
 
-- All 70 committed Python files parse (syntax check): 0 errors.
-- The timing-sensitive files (relay, hosting, retrieval, simulator, dashboard tab) passed **5 of 5** repeated runs.
+- All 72 Python files (committed and new) parse (syntax check): 0 errors.
+- The timing-sensitive files (relay, hosting, retrieval, simulator, dashboard tab, deployment files, incident durability including
+  the kill-and-restart test) passed **5 of 5** repeated runs.
 - The suite creates no files under `data/runtime/`.
 - A headless Streamlit `AppTest` loaded the real `streamlit_app.py`: 10 tabs, no exception.
 - `GET /api/status` on the real Flask app returns the same eight keys as before with `application: "GridGuard AI"`;
@@ -41,7 +42,7 @@ Additional results on the same date:
 - Before each commit (2026-12-22 and 2026-12-25) the suite also passed on an export containing only the
   files to be committed (no `.venv`, no runtime data, none of the excluded files), so the commits do not depend on them.
 
-## What the 350 tests cover
+## What the 372 tests cover
 
 | Area | Tests | Covers |
 |---|---:|---|
@@ -53,7 +54,8 @@ Additional results on the same date:
 | Hosted configuration | 60 | Strict flag parsing, `PORT`, public mode, simulator route absent, export authentication, size caps, log redaction, startup |
 | Record retrieval | 36 | Verified pull into the private dashboard, hash-chain checks, rollback and tampering rejected, token handling |
 | Simulator | 5 | Scripted scenarios against a real local server and WebSocket |
-| Dashboard Twilio Voice tab | 14 | Review gate, invalidation on correction, origin separation, retrieval panel, fallback warnings |
+| Dashboard Twilio Voice tab | 18 | Review gate, invalidation on correction, origin separation, retrieval panel, fallback warnings, unfinished and cut-off calls |
+| Incident durability | 18 | Read-back saved as an unconfirmed version before anything else; interruption, incomplete details and repeated read-backs; bookkeeping and save failures; a hold superseded by later confirmation; a real relay process killed mid-call, restarted, retrieved and reviewed |
 | Deployment files | 11 | Dockerfile contents and start command, no dashboard or secrets in the image, import coverage, upload allow-list replayed with git, pinned constraints, the relay booting from exactly the image files |
 | Documentation | 15 | Relative links resolve and no references to unpublished media in the README, relay guide, changelog and this report; license and README labels; `manifest.json` lists only existing files; counts and dates agree across documents |
 | Inherited tabs and logic | 67 | Forecasting, risk, RAG, memory and tokens, Kaggle and EIA adapters, benchmarks, persistence, Flask API, Assembly Voice (Mock Mode), dry-run escalation (rewritten for this fork: live CALL-E is disabled) |
@@ -70,6 +72,17 @@ calls were replaced by dry-run and "live is disabled" tests.
   credentials, then exercised signed and unsigned requests, a signed WebSocket call, the export routes and the
   dashboard pull over loopback HTTP. It found one real defect (the export token appeared in the access log when a
   client put it in a URL), which was fixed and covered by tests. The script is not part of the repository.
+- **Docker image build and smoke test, 2026-12-25 (checked by hand, local only):** the image was built from a clean export of the
+  committed files with Docker Desktop (Windows, `linux/amd64`; Docker 29.4.2). It downloaded the `python:3.12-slim` base image and
+  24 prebuilt Linux wheels. It holds exactly the 15 relay files and the 24 pinned packages, runs as root, and has no dashboard or
+  secrets. A container with **no network** and fake credentials passed 14 of 14 checks (simulator route refused in public mode,
+  signature validation, export authentication, record stored on the volume path). Five unsafe configurations were refused at
+  startup; records survived a container replacement on the same volume; the dashboard's retrieval worked over HTTP to a port
+  published on loopback; `docker stop` took about 1 second with exit code 0, with or without a call in progress. Idle memory was
+  about 27 MiB. After the incident-durability change the image was rebuilt from the current code and the offline smoke test
+  re-run (14 of 14); a container killed with `docker kill` (SIGKILL, exit 137) mid-call left the call on the volume as
+  `in_progress` with one `read_back_unconfirmed` version, which a fresh container served and the dashboard retrieved, with only
+  hold and reject available. Details: [docs/RAILWAY.md](docs/RAILWAY.md). These runs are not part of the automated suite.
 - **Local rehearsal of the Railway deployment, 2026-12-25:** a one-off script assembled the 15 files the Dockerfile copies,
   applied the Dockerfile's own environment and start command (dashboard and ML packages made unimportable), and ran three
   stages with fake credentials: no Twilio variables (healthcheck passes, live routes answer 503), fully configured (signed
@@ -92,9 +105,9 @@ None of the following has been run against the real service. The code for each i
 - Groq: that `openai/gpt-oss-20b` is available, accepts `reasoning_effort` with `max_completion_tokens`, and
   responds within the 4-second timeout.
 - A hosted deployment: WebSocket idle limits, forwarding of the `X-Twilio-Signature` header, persistence of the volume.
-- **The Docker image has never been built** (no base image is cached here) and **nothing has been deployed to Railway**:
-  `PORT` injection, the `0.0.0.0` bind, Linux wheels for the 24 pinned packages, and the `${{RAILWAY_PUBLIC_DOMAIN}}` reference
-  are all unverified. See [docs/RAILWAY.md](docs/RAILWAY.md).
+- **Nothing has been deployed to Railway.** The Docker image was built and smoke-tested locally only. Railway's own behavior is
+  unverified: `PORT` injection, whether Railway's edge reaches the `0.0.0.0` bind, header forwarding, and the
+  `${{RAILWAY_PUBLIC_DOMAIN}}` reference. See [docs/RAILWAY.md](docs/RAILWAY.md).
 - Live AssemblyAI transcription, live EIA data, live Grok/xAI and Gemini calls, and PostgreSQL persistence.
 - Visual review of the dashboard in a browser, and behavior under load or real-call latency.
 
@@ -104,7 +117,7 @@ None of the following has been run against the real service. The code for each i
 
 *This is the report that shipped with the original GridGuard AssemblyAI project. It is kept for history. Its
 date was not recorded, it was not re-run as written, and it does not describe the Twilio fork. Its counts are
-superseded by the results above; the inherited tests it refers to are part of today's 350.*
+superseded by the results above; the inherited tests it refers to are part of today's 372.*
 
 Validated for the three-source/X-Decision/RAG release:
 

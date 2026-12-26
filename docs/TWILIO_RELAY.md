@@ -97,6 +97,22 @@ Single instance matters: records are files on one volume, so two instances would
 The webhook to configure on the Twilio number (done in the Twilio Console, not by this project):
 **A call comes in -> Webhook, HTTP POST, `https://<relay host>/twilio/voice`**.
 
+## In-progress calls, restarts and abrupt kills
+
+Whenever the agent reads details back to the caller, the relay first saves them as a **version with
+`caller_confirmed: false` and reason `read_back_unconfirmed`**, then speaks. The caller's "yes" later adds a separate
+version (`caller_confirmed: true`, reason `caller_confirmed`) with the same details. Consequences:
+
+* If the relay is killed at any point after a read-back, the reviewer still has those details, shown as read back and
+  **not confirmed**. They are caller-reported, unverified, and cannot be approved: only hold or reject is offered, and a
+  later confirmation or correction supersedes any earlier decision.
+* A call that was never finalized stays `in_progress`. The dashboard says the call may still be running, or, after 10
+  minutes without a save, that it was probably cut off. A restarted relay does not rewrite such records.
+* Details the caller gave but that had not yet been read back are not a version; they are in the saved transcript, and a
+  clean disconnect adds them as an unconfirmed `call_ended_unconfirmed` version.
+* A confirmed call therefore has at least two versions (read-back, then confirmed), and an approval binds to the confirmed one.
+* A repeated read-back of details already on record adds nothing and never demotes a confirmed version.
+
 ## Retrieving live records on your private machine
 
 On the relay: `GRIDGUARD_EXPORT_TOKEN` enables three read-only routes (all need `Authorization: Bearer <token>`,

@@ -128,7 +128,7 @@ def test_export_serves_only_live_records_and_never_raw_caller_numbers(tmp_path):
     client = TestClient(_hosted(tmp_path))
     listing = client.get("/admin/incidents", headers=AUTH).json()["incidents"]
     assert [i["incident_id"] for i in listing] == [live_id]
-    assert listing[0]["origin"] == "live" and listing[0]["latest_version"] == 1
+    assert listing[0]["origin"] == "live" and listing[0]["latest_version"] == 2 and listing[0]["version_count"] == 2
     assert client.get(f"/admin/incidents/{sim_id}", headers=AUTH).status_code == 404
     record = client.get(f"/admin/incidents/{live_id}", headers=AUTH)
     assert record.status_code == 200 and record.json()["origin"] == "live"

@@ -22,6 +22,7 @@ operating real grid infrastructure. Nothing in it dispatches crews, places calls
 | **Tested** | Covered by automated tests in this repository that pass offline. |
 | **Mock-tested** | Tested only against mocked HTTP or test doubles (for example a test Twilio auth token), never the real service. |
 | **Unverified** | Implemented from documentation but never run against the real service. |
+| **Checked by hand** | Run manually on this machine (not part of the automated suite). Not evidence about any outside service. |
 | **Planned** | Not built yet. |
 
 ## Status at a glance
@@ -35,6 +36,7 @@ operating real grid infrastructure. Nothing in it dispatches crews, places calls
 | Offline simulator with four scripted scenarios | **Tested** (runs a real local server and WebSocket) | [simulator.py](backend/voice/simulator.py), [test_voice_simulator.py](tests/test_voice_simulator.py) |
 | Versioned incident records, simulator/live isolation, UUID file names, masked caller numbers | **Tested** | [records.py](backend/voice/records.py), [test_voice_records.py](tests/test_voice_records.py) |
 | Dashboard review gate: approval bound to one exact version, invalidated by corrections | **Tested** with Streamlit's headless AppTest (not reviewed visually in a browser here) | [twilio_voice_tab.py](twilio_voice_tab.py), [test_twilio_voice_tab.py](tests/test_twilio_voice_tab.py) |
+| An in-progress call survives an abrupt kill: details read back are saved first as an **unconfirmed** version (hold or reject only), and a call with no recorded end is flagged as cut off | **Tested**, including a real relay process killed mid-call and restarted | [session.py](backend/voice/session.py), [test_incident_durability.py](tests/test_incident_durability.py) |
 | Hosted-mode configuration: `PORT`, public mode, simulator route absent, request-size caps, log redaction | **Tested** locally | [settings.py](backend/voice/settings.py), [test_voice_settings.py](tests/test_voice_settings.py), [test_relay_hosting.py](tests/test_relay_hosting.py) |
 | Token-gated read-only record export and the dashboard's verified pull | **Tested** with an in-process relay; **Unverified** across a real network host | [sync.py](backend/voice/sync.py), [test_voice_sync.py](tests/test_voice_sync.py) |
 | Groq wording provider (`openai/gpt-oss-20b`) with output guard and visible fallbacks | **Mock-tested** (HTTP mocked). The live model id and request parameters are **Unverified** | [providers.py](backend/voice/providers.py), [test_voice_wording.py](tests/test_voice_wording.py) |
@@ -77,6 +79,7 @@ flowchart LR
 | Approval binds to one exact version | A decision stores `(version, content hash)`. A later correction creates a new version and supersedes earlier decisions. A stale submission is refused. | [test_voice_records.py](tests/test_voice_records.py) |
 | Decisions execute nothing | Every decision is a dry-run record with `executed_actions: []`. | [test_voice_records.py](tests/test_voice_records.py) |
 | Interrupted readbacks cannot confirm | If the caller talks over the readback, a following "yes" triggers a re-read instead of confirming. | [test_voice_session.py](tests/test_voice_session.py) |
+| In-progress details are saved safely | A read-back is saved as an unconfirmed version before it is spoken, so a kill cannot lose it. It is labelled as not confirmed, cannot be approved, and is superseded by any later confirmation or correction. | [test_incident_durability.py](tests/test_incident_durability.py) |
 | Data separation | Simulator and live records live in separate folders, with UUID file names and caller numbers masked to the last four digits. | [test_voice_records.py](tests/test_voice_records.py) |
 | Network exposure | Loopback by default. In public mode the simulator route is not registered at all. The export routes exist only when a token is set. Bearer tokens are compared in constant time. Query strings are redacted from access logs. Request bodies are size-capped. | [test_relay_hosting.py](tests/test_relay_hosting.py) |
 | Retrieved records are verified | The dashboard recomputes every content hash and checks origin, masking and authority fields, and refuses to shorten or rewrite a record's history. | [test_voice_sync.py](tests/test_voice_sync.py) |
@@ -153,7 +156,7 @@ Remove-Item Env:GROQ_API_KEY, Env:GEMINI_API_KEY, Env:OPENAI_API_KEY -ErrorActio
 python -m pytest
 ```
 
-At the time of writing: **350 tests pass in about 35 seconds, fully offline.** Clearing API keys is a
+At the time of writing: **372 tests pass in about 35 seconds, fully offline.** Clearing API keys is a
 precaution; the tests mock all external services and write nothing to `data/runtime`. They also pass on a
 clean export of exactly the committed files.
 
@@ -178,7 +181,8 @@ The intended first live setup (all of it **Tested** locally, **not deployed**):
 Full configuration, the export routes, the Groq settings and a first-call checklist are in
 [docs/TWILIO_RELAY.md](docs/TWILIO_RELAY.md). A Railway deployment is **prepared but not deployed**: the
 [Dockerfile](Dockerfile), pinned [constraints](constraints-relay.txt) and step-by-step [docs/RAILWAY.md](docs/RAILWAY.md)
-exist and were rehearsed locally, but nothing has been built or run on Railway.
+exist. The Docker image was built and smoke-tested locally with Docker Desktop (**checked by hand**, 2026-12-25), but
+nothing has been built or run on Railway.
 
 ## Remaining work for a live Twilio call
 
@@ -204,6 +208,8 @@ exist and were rehearsed locally, but nothing has been built or run on Railway.
       `max_completion_tokens`, and that latency fits the 4-second timeout.
 
 **Known gaps and planned improvements** (**Planned**, not built)
+- Details the caller gave but that were not yet read back are not a version until the call ends cleanly; if the relay is
+  killed in that window only the saved transcript has them.
 - Record retrieval is a manual button. If the relay's disk is lost before a call is retrieved, that call is lost.
 - The Streamlit dashboard has no login. It is designed to run privately on your own machine, not to be hosted publicly.
 - The export routes have no rate limiting (they rely on a long random token).
@@ -235,7 +241,7 @@ backend/voice/        the Twilio voice line: settings, replies, incident_draft, 
 twilio_voice_tab.py   dashboard tab: review gate and live-record retrieval
 streamlit_app.py      the dashboard (Twilio Voice is the first tab)
 backend/              inherited forecasting, RAG, escalation dry-run and Assembly Voice code
-tests/                350 offline tests
+tests/                372 offline tests
 docs/TWILIO_RELAY.md  relay configuration, hosting, retrieval, Groq settings, first-call checklist
 .env.example          every setting, with secrets blank
 requirements.txt      full project            requirements-relay.txt   hosted relay only

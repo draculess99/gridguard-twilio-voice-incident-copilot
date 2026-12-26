@@ -127,10 +127,10 @@ def test_an_updated_version_from_the_relay_requires_re_review_and_keeps_local_de
     assert (report.updated, report.imported, report.rejected) == (1, 0, [])
     merged = local.load_incident("live", incident_id)
     state = approval_state(merged, local.list_decisions("live", incident_id))
-    assert state["status"] == "re_review_required" and state["current_version"] == 2
+    assert state["status"] == "re_review_required" and state["current_version"] == v1["version"] + 1
     assert [d["decision_id"] for d in state["superseded"]] == [decision["decision_id"]]
     with pytest.raises(StaleReviewError):
-        local.record_decision("live", incident_id, 1, v1["content_hash"], "approve", "Dana")
+        local.record_decision("live", incident_id, v1["version"], v1["content_hash"], "approve", "Dana")
 
 
 def test_decisions_never_leave_the_local_machine(relay, local, config):
@@ -187,7 +187,7 @@ def test_a_relay_serving_an_older_copy_cannot_roll_back_the_local_history(relay,
     append_version(record, {**record["versions"][-1]["details"], "location": "Feeder 12"}, True, "correction")
     relay.store.save_incident(record)
     _sync(local, config, relay)
-    assert len(local.load_incident("live", incident_id)["versions"]) == 2
+    assert len(local.load_incident("live", incident_id)["versions"]) == 3  # read-back, confirmed, correction
 
     def to_old(path, data):
         if path.startswith("/admin/incidents/"):
@@ -200,7 +200,7 @@ def test_a_relay_serving_an_older_copy_cannot_roll_back_the_local_history(relay,
     relay.store.save_incident(record)
     report = _sync(local, config, relay)
     assert report.rejected and "older than the local copy" in report.rejected[0][1]
-    assert len(local.load_incident("live", incident_id)["versions"]) == 2
+    assert len(local.load_incident("live", incident_id)["versions"]) == 3
 
 
 def test_rewritten_history_is_rejected(relay, local, config):

@@ -33,4 +33,7 @@ def test_negated_scenario_never_confirms_on_negation(tmp_path):
     with private_relay_server(tmp_path) as (url, store):
         run_script(url, SCENARIOS["negated"], out=lambda _: None)
     versions = store.list_incidents("simulator")[0]["versions"]
-    assert len(versions) == 1 and versions[0]["details"]["severity"] == "Medium"
+    # High was read back and kept (unconfirmed); the caller negated it and gave Medium, which was read back and
+    # then confirmed. Only one version is confirmed, and it is the corrected one.
+    assert [v["details"]["severity"] for v in versions] == ["High", "Medium", "Medium"]
+    assert [v["caller_confirmed"] for v in versions] == [False, False, True]

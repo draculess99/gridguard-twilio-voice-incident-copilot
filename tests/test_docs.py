@@ -74,9 +74,11 @@ def test_manifest_keeps_the_compatible_name_and_never_claims_live_verification()
     assert manifest["name"] == "GridGuard AI"  # kept for the dashboard title and the /api/status payload
     assert "Twilio Voice Incident Copilot" in manifest["title"]
     validation = manifest["validation"]
-    for key in ("live_twilio_call_verified", "live_groq_call_verified", "live_assemblyai_verified_in_this_fork", "deployed"):
+    for key in ("live_twilio_call_verified", "live_groq_call_verified", "live_assemblyai_verified_in_this_fork", "deployed",
+                "railway_verified"):
         assert validation[key] is False, f"{key} must stay false until it has actually been verified"
     assert validation["automated_tests_failed"] == 0 and manifest["voice_line"]["outbound_calling"] is False
+    assert validation["docker_image_built_and_smoke_tested_locally"] is True  # a local fact, recorded as such
 
 
 def test_test_counts_and_dates_agree_across_documents():
@@ -89,3 +91,8 @@ def test_test_counts_and_dates_agree_across_documents():
     assert f"What the {count} tests cover" in texts["VALIDATION.md"]
     assert "No real Twilio call has been made" in texts["CHANGELOG.md"]
     assert "No. No real Twilio call has ever been made" in texts["VALIDATION.md"]
+    # The Docker result is stated as local only, never as a Railway result.
+    for name, text in {**texts, "docs/RAILWAY.md": (ROOT / "docs" / "RAILWAY.md").read_text(encoding="utf-8")}.items():
+        flat = " ".join(text.split())
+        assert "smoke-tested locally" in flat or "smoke test" in flat, f"{name} does not record the local Docker smoke test"
+    assert "has not been deployed to Railway" in " ".join((ROOT / "docs" / "RAILWAY.md").read_text(encoding="utf-8").split())

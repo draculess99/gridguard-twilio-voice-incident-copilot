@@ -31,6 +31,16 @@ AUTHORITY_UNCONFIRMED = {
     "authorization_status": "Unconfirmed",
     "approval_authority": "Unconfirmed",
 }
+# Why a version was written. All versions hold caller-reported details; only REASON_CONFIRMED sets caller_confirmed.
+REASON_READBACK = "read_back_unconfirmed"      # details were read back to the caller; no answer yet
+REASON_CONFIRMED = "caller_confirmed"          # the caller said the read-back was correct (confirms details only)
+REASON_CALL_ENDED = "call_ended_unconfirmed"   # the call ended with details the caller never confirmed
+REASON_LABELS = {
+    REASON_READBACK: "Read back to the caller; not yet confirmed",
+    REASON_CONFIRMED: "Caller confirmed the read-back (details only, nothing approved)",
+    REASON_CALL_ENDED: "Call ended before the caller confirmed",
+}
+STALE_IN_PROGRESS_SECONDS = 10 * 60
 SAFETY_NOTE = (
     "Caller-reported details only. The phone agent cannot verify identity, grant authority, "
     "approve actions, or attach telemetry. Caller confirmation confirms details, not actions."
@@ -115,6 +125,28 @@ def wording_summary(record: dict) -> dict[str, Any]:
         "fallback_turns": sum(1 for s in sources if s in ("model_rejected", "model_error")),
         "fallback_reasons": reasons,
     }
+
+
+def call_progress_note(record: dict, now: datetime | None = None) -> dict[str, str] | None:
+    """Explain an incident whose call has no recorded end. ``None`` once the call has been finalized.
+
+    A record stays ``in_progress`` while the call runs, and forever if the relay was killed before it could
+    record the end. After STALE_IN_PROGRESS_SECONDS without a save it is reported as cut off. Either way the
+    details shown are caller-reported and unconfirmed unless the latest version says the caller confirmed them.
+    """
+    if record.get("status") != "in_progress":
+        return None
+    try:
+        updated = datetime.fromisoformat(str(record["updated_at"]).replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        updated = None
+    now = now or datetime.now(timezone.utc)
+    if updated is not None and (now - updated).total_seconds() > STALE_IN_PROGRESS_SECONDS:
+        return {"kind": "cut_off", "text": "No end-of-call was recorded and nothing has been saved for several minutes: "
+                                           "the call or the relay was probably cut off. These are the last details the "
+                                           "agent read back, which the caller may not have confirmed."}
+    return {"kind": "in_progress", "text": "The call may still be in progress. Details can change, and a correction "
+                                           "replaces this version, so any earlier decision will need a fresh review."}
 
 
 def summarize_incident(record: dict) -> dict[str, Any]:

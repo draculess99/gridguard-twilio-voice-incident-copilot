@@ -1,6 +1,6 @@
 # Deploying the relay to Railway
 
-**Status: prepared and rehearsed locally; the relay has not been deployed to Railway.** Nothing here has been run
+**Status: the image has been built and smoke-tested locally with Docker (2026-12-25); the relay has not been deployed to Railway.** Nothing here has been run
 against Railway itself, and no real Twilio call has been made. Railway's behavior below comes from its documentation
 as read on 2026-12-25 (Railway changes its product often; re-check anything that matters). The decisions marked
 **Unverified** can only be settled by deploying.
@@ -23,19 +23,37 @@ Do **not** set a custom build or start command in the Railway dashboard; the Doc
 Railway's `railway.toml` "config as code" is documented as deprecated, so this project does not use it. The
 settings below are made in the service's dashboard settings instead.
 
-### Optional local check (not run by me)
+### Local image build and smoke test (done 2026-12-25)
 
-This needs Docker and a one-time download of the base image, which I did not do:
+Built first from a clean export of commit `5a1503e` (Docker Desktop on Windows, `linux/amd64`), then run with fake credentials:
 
 ```powershell
 docker build -t gridguard-relay .
 docker run --rm -p 127.0.0.1:8765:8765 -e PORT=8765 gridguard-relay    # then: http://127.0.0.1:8765/health
 ```
 
-What I did run instead: a folder holding exactly the files the Dockerfile copies, started with the Dockerfile's own
-environment and start command, with the dashboard and ML packages made unimportable. It passed three stages: first
-deploy with no Twilio variables, fully configured, and a restart on the same records folder. The same checks are in
-`tests/test_deployment_files.py`.
+| Check | Result |
+|---|---|
+| Build | succeeded (24 s with the base image cached, 53 s first time) |
+| Downloads | the `python:3.12-slim` base image (Python 3.12.16, about 44 MB of layers) and the 24 pinned packages from PyPI; **all were prebuilt Linux wheels, nothing was compiled** |
+| Image contents | exactly the 15 files in `/app`; no dashboard, data, docs, tests or `.env`; installed packages equal the pins; streamlit, pandas, numpy, xgboost and the rest are absent; runs as root with no ports declared and no secrets in its environment |
+| Strict offline smoke test (container with **no network**) | 14 of 14 checks passed: `/simulator/relay` refused with HTTP 403 and `simulator_route_enabled: false` in public mode; unsigned webhook 403, signed webhook returns TwiML pointing at the public `wss://` URL, oversized body 413; signed live call completes with authority "Unconfirmed" and the claim logged; export needs the token (a token in the URL is refused); record stored on the volume path; no secrets in the logs |
+| Startup refusals | simulator enabled in public mode, a typo in the simulator flag, a short export token, Groq selected without a key, a non-numeric port: each exits with code 2 and a plain message |
+| First-deploy stage (no Twilio variables) | `/health` 200, `/twilio/voice` 503, `/admin/incidents` 404: the healthcheck would pass |
+| Replacement container on the same volume | records survived; the `0.0.0.0` bind was reachable through a port published to `127.0.0.1` only; the dashboard's retrieval imported the record over real HTTP |
+| `docker stop` (SIGTERM) | about 1 second, exit code 0, with or without a call in progress; the caller receives close code 1012 and the call is finalized |
+| Idle memory | about 27 MiB |
+
+These were one-off manual runs, not part of the automated suite (the suite checks the Dockerfile, the upload rules and a
+boot from the image's files: `tests/test_deployment_files.py`). **This proves the image works under Docker. It does not
+prove anything about Railway.**
+
+After the durability change (details read back are saved as an unconfirmed version) the image was **rebuilt from the current
+code** (3 seconds, nothing new downloaded) and the strict offline smoke test passed again (14 of 14). Then a container was killed
+mid-call with `docker kill` (SIGKILL, exit code 137, so no shutdown handler could run) and a new container was started on the
+same volume: it listed the call as `in_progress` with one version, reason `read_back_unconfirmed`, `caller_confirmed: false`;
+the dashboard's retrieval imported it; the reviewer's options were hold and reject only; authority stayed "Unconfirmed". In
+the same scenario before the change the call had no version at all.
 
 ## Expected Railway resources
 
@@ -137,8 +155,13 @@ retrieve after every call.**
 ## Operating notes and risks
 
 - **Redeploys can cut a live call.** A service with a volume cannot overlap deployments, so a redeploy has downtime, and
-  existing connections are cut when the old deployment stops (hence the 30-second draining variable). Do not redeploy
-  during a call. Railway may also redeploy a Hobby service for host migrations, which you cannot prevent.
+  existing connections are cut when the old deployment stops (hence the draining variable; a clean stop took about 1 second
+  locally). Do not redeploy during a call. Railway may also redeploy a Hobby service for host migrations, which you cannot prevent.
+- **An abrupt kill no longer loses what was read back.** The relay saves an unconfirmed version to the volume whenever it reads
+  details back to the caller, before any speech is sent, and saves the transcript every turn. If the process is killed with no
+  chance to clean up, the reviewer still sees the last read-back, labelled as not confirmed (hold or reject only), and the
+  dashboard flags a call with no recorded end as probably cut off. What can still be lost: the caller's latest answer, and
+  details given but not yet read back (their words are in the saved transcript).
 - **Records survive restarts** because they are on the volume (rehearsed locally). Deleting the volume deletes the calls.
 - **The container runs as root**, because Railway mounts volumes as root. The container runs one process and exposes no shell.
 - **A cost cap is a trade-off.** Railway's hard spending limit (minimum $10) takes **all** workloads in the workspace offline
@@ -151,11 +174,11 @@ GB-month, CPU about $20 per vCPU-month, volume about $0.15 per GB-month, egress 
 
 | Item | My estimate | Basis |
 |---|---|---|
-| Memory | about $1 to $1.50 per month | a Python/uvicorn process at roughly 100 to 150 MB, always on |
-| CPU | under $0.50 per month | near idle except during calls |
+| Memory | about $0.30 per month | **measured** at about 27 MiB idle in the local container (it will be higher during calls) |
+| CPU | under $0.50 per month | measured at about 0.1% of one CPU idle; more during calls |
 | Volume | up to $0.75 per month | the 5 GB Hobby default (unclear whether Railway bills allocated or used space) |
 | Egress | cents | transcripts and short JSON only |
-| **Total usage** | **about $2 to $3 per month** | inside the included $5, **if nothing else is using it** |
+| **Total usage** | **about $1 to $1.50 per month** | inside the included $5, **if nothing else is using it** |
 
 These are my estimates, not Railway's numbers. Usage by anything else in the account (for example the earlier GridGuard
 deployment) comes out of the same $5, so check the account's *Usage* page first. Twilio's number and per-minute charges are
@@ -163,9 +186,8 @@ separate and are not covered here.
 
 ## Unknowns to settle on the first deploy
 
-- The Dockerfile has not been built (no Docker base image is cached here). The pinned versions were tested on Windows;
-  a Linux build must find compatible wheels for all 24 pinned packages. If a pinned version has no Linux wheel the build
-  will fail visibly; loosen that one pin.
+- The image was built and run only with Docker Desktop on Windows (`linux/amd64`). Railway's own builder and runtime may
+  differ. (The Linux wheels for all 24 pinned packages exist: the local build compiled nothing.)
 - Whether Railway injects `PORT` (its healthcheck page says so) and the domain target port matches it.
 - Whether binding `0.0.0.0` is reachable from Railway's edge. Its docs give no bind-address guidance. If the healthcheck
   cannot connect although the log shows the server listening, set `GRIDGUARD_RELAY_HOST` to `::`.
